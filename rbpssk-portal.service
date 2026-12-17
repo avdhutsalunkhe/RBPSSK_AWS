@@ -1,0 +1,18 @@
+[Unit]
+Description=RBPSSK Central Portal Node.js Application
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/var/www/rbpssk-portal
+EnvironmentFile=/var/www/rbpssk-portal/.env
+ExecStart=/usr/bin/node /var/www/rbpssk-portal/server.js
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=rbpssk-portal
+
+[Install]
+WantedBy=multi-user.target

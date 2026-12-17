@@ -1,0 +1,39 @@
+{
+  "name": "rbpssk_portal",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js",
+    "build:frontend": "cd frontend && npm run build",
+    "build": "npm run build:frontend",
+    "client": "cd frontend && npm run dev",
+    "init-admin": "node server.js --init-admin",
+    "rotate-keys": "node server.js --rotate-keys",
+    "test": "node test/security.test.js && node test/crushing_and_backups.test.js && node test/react_routes.test.js && node test/crushing_email.test.js && node test/email_routes.test.js && node test/attendance.test.js"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "archiver": "^8.0.0",
+    "argon2": "^0.45.1",
+    "chart.js": "^4.6.1",
+    "cookie-parser": "^1.4.7",
+    "dotenv": "^18.0.9",
+    "express": "^5.3.0",
+    "express-rate-limit": "^8.7.1",
+    "helmet": "^8.3.0",
+    "mongodb": "^7.7.0",
+    "mssql": "^12.7.14",
+    "multer": "^2.5.0",
+    "nodemailer": "^10.3.1",
+    "otplib": "^13.5.0",
+    "qrcode": "^1.5.4",
+    "sharp": "^0.35.5",
+    "uuid": "^14.0.3",
+    "xlsx": "^0.18.5"
+  }
+}

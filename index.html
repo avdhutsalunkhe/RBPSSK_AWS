@@ -1,0 +1,2368 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description"
+    content="Secure Centralized Portal & Credential Management System. Access all enterprise portals from a single secure workspace with an encrypted credential vault.">
+  <title>Centralized Portal</title>
+  <meta name="rbpssk-portal" content="true">
+  <style>
+    /* Critical base styles to prevent FOUC (flash of unstyled content) */
+    .hidden, [hidden] { display: none !important; }
+    body { margin: 0; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  </style>
+  <link rel="icon" type="image/png" href="/logo.png">
+  <link rel="stylesheet" href="/style.css?v=2.4">
+</head>
+
+<body>
+
+  <!-- ========================================== -->
+  <!-- 1. LOGIN VIEW                              -->
+  <!-- ========================================== -->
+  <div id="login-view" class="view-container">
+    <div class="login-wrapper">
+      <div class="login-card">
+        <div class="login-header">
+          <div class="brand-logo">
+            <img src="/logo.png" alt="RBPSSK Logo" class="brand-logo-img">
+          </div>
+
+          <p class="login-subtitle">One secure place for all your work portals.</p>
+        </div>
+
+        <div id="login-alert" class="alert alert-error hidden" role="alert">
+          <span class="alert-icon">⚠️</span>
+          <span id="login-alert-text" class="alert-message">Invalid credentials</span>
+        </div>
+
+        <form id="login-form" method="POST" action="#" onsubmit="return false;" novalidate>
+          <div class="form-group">
+            <label for="login-username" class="form-label">Username </label>
+            <div class="input-wrapper">
+              <input type="text" id="login-username" name="username" class="form-input" placeholder="e.g. 2668" required
+                autocomplete="username" autofocus>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="login-password" class="form-label">Password</label>
+            <div class="input-wrapper password-input-wrapper">
+              <input type="password" id="login-password" name="password" class="form-input"
+                placeholder="Enter your password" required autocomplete="current-password">
+              <button type="button" id="btn-toggle-login-pwd" class="btn-icon-addon"
+                aria-label="Toggle password visibility">
+                <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-row-checkbox">
+            <label class="checkbox-label">
+              <input type="checkbox" id="login-remember-me" name="rememberMe">
+              <span>Remember username on this device</span>
+            </label>
+          </div>
+
+          <button type="submit" id="btn-login-submit" class="btn btn-primary btn-block">
+            <span class="btn-text">Sign In</span>
+            <span class="spinner hidden" id="login-spinner"></span>
+          </button>
+        </form>
+
+        <div class="login-footer">
+
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 2. MAIN APPLICATION VIEW                   -->
+  <!-- ========================================== -->
+  <div id="app-view" class="view-container app-layout hidden" hidden>
+
+    <!-- Mobile Drawer Backdrop Overlay -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" aria-hidden="true"></div>
+
+    <!-- ========================================== -->
+    <!-- FIXED SIDEBAR NAVIGATION DRAWER            -->
+    <!-- ========================================== -->
+    <aside id="app-sidebar" class="app-sidebar" aria-label="Sidebar Navigation">
+      <!-- Sidebar Brand Header -->
+      <div class="sidebar-header">
+        <div class="app-brand">
+          <div class="brand-badge">
+            <img src="/logo.png" alt="RBPSSK Logo" class="brand-badge-img">
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">Centralized Portal</span>
+            <span class="brand-org">RBPSSK Enterprise</span>
+          </div>
+        </div>
+        <button type="button" id="btn-close-sidebar" class="btn-sidebar-close" aria-label="Close sidebar drawer"
+          title="Close Drawer">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Sidebar Navigation Links -->
+      <div class="sidebar-content">
+        <div class="sidebar-section-label">Main Navigation</div>
+
+        <nav class="sidebar-nav" aria-label="Workspace Navigation">
+          <button type="button" id="tab-nav-dashboard" class="sidebar-nav-tab nav-tab active">
+            <div class="nav-tab-left">
+              <svg class="nav-tab-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2">
+                <rect x="3" y="3" width="7" height="7" />
+                <rect x="14" y="3" width="7" height="7" />
+                <rect x="14" y="14" width="7" height="7" />
+                <rect x="3" y="14" width="7" height="7" />
+              </svg>
+              <span class="nav-tab-label">My Portals</span>
+            </div>
+          </button>
+
+          <button type="button" id="tab-nav-personal-links" class="sidebar-nav-tab nav-tab">
+            <div class="nav-tab-left">
+              <svg class="nav-tab-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2">
+                <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+              </svg>
+              <span class="nav-tab-label">Personal Links</span>
+            </div>
+            <span id="nav-plinks-count" class="badge-nav-count">0</span>
+          </button>
+
+          <button type="button" id="tab-nav-admin" class="sidebar-nav-tab nav-tab hidden">
+            <div class="nav-tab-left">
+              <svg class="nav-tab-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2">
+                <path d="M12 2a10 10 0 1 0 10 10H12V2z" />
+                <path d="M12 2a10 10 0 0 1 10 10h-10V2z" />
+              </svg>
+              <span class="nav-tab-label">Admin Panel</span>
+            </div>
+            <span class="badge-role-admin">Admin</span>
+          </button>
+
+          <button type="button" id="tab-nav-crushing" class="sidebar-nav-tab nav-tab hidden">
+            <div class="nav-tab-left">
+              <svg class="nav-tab-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2">
+                <path d="M18 20V10M12 20V4M6 20v-6"></path>
+                <circle cx="12" cy="4" r="2"></circle>
+              </svg>
+              <span class="nav-tab-label">Sugarcane Crushing</span>
+            </div>
+            <span class="badge-pill-accent" id="badge-crushing-role" style="font-size:10px; padding:2px 6px; border-radius:10px; background:#e0f2fe; color:#0369a1; font-weight:600;">Reports</span>
+          </button>
+
+        </nav>
+      </div>
+
+      <!-- Sidebar Security Vault Badge -->
+      <div id="sidebar-security-badge" class="security-badge-compact hidden">
+
+      </div>
+    </aside>
+
+    <!-- Main Workspace Body Wrapper (Offset by fixed sidebar) -->
+    <div class="app-body-wrapper">
+      <!-- Top Navigation Header -->
+      <header class="app-header">
+        <div class="header-left">
+          <button type="button" id="btn-toggle-sidebar" class="btn-drawer-toggle" aria-label="Toggle navigation drawer"
+            title="Toggle Navigation Sidebar">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div class="header-breadcrumb">
+            <span id="header-page-title" class="header-title-text">My Portals</span>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <!-- Live Global Portal Search -->
+          <div class="search-box">
+            <svg class="search-icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+              stroke-width="2">
+              <circle cx="11" cy="11" r="8" />
+              <line x1="21" y1="21" x2="16.65" y2="16.65" />
+            </svg>
+            <input type="text" id="portal-search-input" class="search-input"
+              placeholder="Search portals by name, description, category...">
+            <kbd class="search-shortcut-badge" id="portal-search-kbd" title="Press / or Ctrl+K to search">/</kbd>
+            <button type="button" id="btn-clear-search" class="btn-clear-search hidden"
+              aria-label="Clear search">✕</button>
+          </div>
+
+          <!-- User Profile Dropdown Trigger -->
+          <div class="user-menu-wrapper">
+            <button type="button" id="btn-user-profile-menu" class="btn-user-profile" aria-haspopup="true"
+              aria-expanded="false">
+              <div class="user-avatar" id="header-user-avatar">AD</div>
+              <div class="user-info-text">
+                <span id="header-user-name" class="user-name">User</span>
+                <span id="header-user-role" class="user-role-badge">Employee</span>
+              </div>
+              <svg class="chevron-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2">
+                <polyline points="6 9 12 15 18 9" />
+              </svg>
+            </button>
+
+            <!-- User Menu Dropdown -->
+            <div id="user-dropdown-menu" class="dropdown-menu hidden" role="menu">
+              <div class="dropdown-header">
+                <p class="dropdown-user-display" id="menu-user-display">User Name</p>
+                <p class="dropdown-user-dept" id="menu-user-dept">Department</p>
+                <p class="dropdown-user-id" id="menu-user-id">ID: EMP-000</p>
+              </div>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="menu-item-change-pwd" class="dropdown-item" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+                  <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+                </svg>
+                <span>Change Password</span>
+              </button>
+              <button type="button" id="menu-item-mfa-setup" class="dropdown-item" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+                <span>MFA Authenticator</span>
+                <span id="menu-mfa-status-pill" class="pill-mfa pill-off">Off</span>
+              </button>
+              <button type="button" id="menu-item-active-sessions" class="dropdown-item" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="2" y="3" width="20" height="14" rx="2" ry="2" />
+                  <line x1="8" y1="21" x2="16" y2="21" />
+                  <line x1="12" y1="17" x2="12" y2="21" />
+                </svg>
+                <span>Active Sessions</span>
+              </button>
+              <div class="dropdown-divider"></div>
+              <button type="button" id="menu-item-logout" class="dropdown-item item-danger" role="menuitem">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                  <polyline points="16 17 21 12 16 7" />
+                  <line x1="21" y1="12" x2="9" y2="12" />
+                </svg>
+                <span>Log Out</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Content Container -->
+      <main class="app-main">
+
+        <!-- ====================================== -->
+        <!-- SECTION A: USER HOME DASHBOARD         -->
+        <!-- ====================================== -->
+        <section id="section-dashboard" class="content-section">
+          <!-- Dashboard Sub-Header / Welcome Banner -->
+          <div class="dashboard-banner">
+            <div class="banner-content">
+              <h2 class="welcome-heading">Welcome back, <span id="welcome-user-name">Employee</span></h2>
+
+            </div>
+            <div class="banner-stats">
+              <div class="stat-pill">
+                <span class="stat-label">Authorized Portals</span>
+                <span class="stat-number" id="dash-portal-count">0</span>
+              </div>
+              <div class="stat-pill clickable-stat-pill" id="dash-crushing-stat-pill" title="Click to view Sugarcane Crushing details">
+                <span class="stat-label">Daily Cane Crushing</span>
+                <span class="stat-number" id="dash-total-crushing-val" style="color: var(--primary-600, #e11d48);">0.00 MT</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Category Filters -->
+          <div class="category-filters-bar">
+            <div class="category-pills" id="category-pills-container">
+              <button type="button" class="category-pill active" data-category="ALL">All Portals</button>
+              <!-- Injected dynamically -->
+            </div>
+
+          </div>
+
+          <!-- Portal Cards Grid -->
+          <div class="portals-container">
+            <div id="portals-grid" class="portals-grid">
+              <!-- Injected dynamically via script.js -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="portals-empty-state" class="empty-state hidden">
+              <div class="empty-icon">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <rect x="3" y="3" width="7" height="7" />
+                  <rect x="14" y="3" width="7" height="7" />
+                  <rect x="14" y="14" width="7" height="7" />
+                  <rect x="3" y="14" width="7" height="7" />
+                </svg>
+              </div>
+              <h3 class="empty-title" id="empty-state-title">No Portals Assigned</h3>
+              <p class="empty-description" id="empty-state-desc">You do not have any authorized portals assigned to your
+                account yet. Please contact your organization administrator for access.</p>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================== -->
+        <!-- SECTION B: USER PERSONAL LINKS         -->
+        <!-- ====================================== -->
+        <section id="section-personal-links" class="content-section hidden">
+          <div class="dashboard-banner">
+            <div class="banner-content">
+              <h2 class="welcome-heading">My Personal Links</h2>
+
+            </div>
+            <div class="banner-stats">
+              <div class="stat-pill">
+                <span class="stat-label">Saved Links</span>
+                <span class="stat-number" id="dash-plinks-count">0</span>
+              </div>
+              <button type="button" id="btn-open-create-plink" class="btn btn-primary" style="margin-top: 0.75rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Add Personal Link</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Filter & Search Toolbar -->
+          <div class="category-filters-bar plinks-toolbar-bar">
+            <div class="search-box plinks-search-box">
+              <svg class="search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="2">
+                <circle cx="11" cy="11" r="8"></circle>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+              </svg>
+              <input type="text" id="plinks-search-input" class="search-input"
+                placeholder="Search links by title, URL, description, category...">
+              <kbd class="search-shortcut-badge" id="plinks-search-kbd" title="Press / to search">/</kbd>
+              <button type="button" id="btn-clear-plinks-search" class="btn-clear-search hidden"
+                aria-label="Clear search">✕</button>
+            </div>
+
+            <div class="category-pills" id="plinks-category-pills">
+              <button type="button" class="category-pill active" data-category="ALL">All Categories</button>
+              <!-- Injected dynamically via script.js -->
+            </div>
+
+
+          </div>
+
+          <!-- Personal Links Cards Grid -->
+          <div class="plinks-container">
+            <div id="plinks-grid" class="plinks-grid">
+              <!-- Injected dynamically via script.js -->
+            </div>
+
+            <!-- Empty State -->
+            <div id="plinks-empty-state" class="empty-state hidden">
+              <div class="empty-icon">
+                <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+                  <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                  <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                </svg>
+              </div>
+              <h3 class="empty-title" id="plinks-empty-title">No Personal Links Saved</h3>
+              <p class="empty-description" id="plinks-empty-desc">You haven't saved any personal links yet. Add your
+                frequently visited tools, documents, or websites for fast one-click access.</p>
+              <button type="button" id="btn-empty-add-plink" class="btn btn-primary" style="margin-top:1.25rem;">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+                <span>Add Your First Link</span>
+              </button>
+            </div>
+          </div>
+        </section>
+
+        <!-- ====================================== -->
+        <!-- SECTION C: ADMINISTRATOR PANEL         -->
+        <!-- ====================================== -->
+        <section id="section-admin" class="content-section hidden">
+          <div class="admin-header-bar">
+            <div class="admin-title-area">
+              <h2 class="admin-heading">Administrator Control Center</h2>
+              <p class="admin-subtext">Manage organization portals, employee accounts, access permissions matrix, and
+                monitor security events.</p>
+            </div>
+
+            <!-- Admin Sub-Navigation Tabs -->
+            <div class="admin-tabs" role="tablist">
+              <button type="button" class="admin-tab active" data-target="admin-tab-overview"
+                role="tab">Overview</button>
+              <button type="button" class="admin-tab" data-target="admin-tab-portals" role="tab">Portals
+                Management</button>
+              <button type="button" class="admin-tab" data-target="admin-tab-users" role="tab">User Accounts</button>
+              <button type="button" class="admin-tab" data-target="admin-tab-permissions" role="tab">Access
+                Permissions</button>
+              <button type="button" class="admin-tab" data-target="admin-tab-personal-links" role="tab">User Personal
+                Links</button>
+              <button type="button" class="admin-tab" data-target="admin-tab-audit" role="tab">Security Audit</button>
+            </div>
+          </div>
+
+          <!-- Admin Tab 1: Overview -->
+          <div id="admin-tab-overview" class="admin-tab-panel active">
+            <div class="stats-grid">
+              <div class="stat-card">
+                <div class="stat-icon-wrapper icon-blue">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2" />
+                    <circle cx="9" cy="7" r="4" />
+                    <path d="M23 21v-2a4 4 0 0 0-3-3.87" />
+                    <path d="M16 3.13a4 4 0 0 1 0 7.75" />
+                  </svg>
+                </div>
+                <div class="stat-details">
+                  <span class="stat-metric-title">Active Users</span>
+                  <span class="stat-metric-value" id="stat-active-users">0</span>
+                </div>
+              </div>
+
+              <div class="stat-card">
+                <div class="stat-icon-wrapper icon-indigo">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M12 2a10 10 0 1 0 10 10H12V2z" />
+                  </svg>
+                </div>
+                <div class="stat-details">
+                  <span class="stat-metric-title">Administrators</span>
+                  <span class="stat-metric-value" id="stat-admins-count">0</span>
+                </div>
+              </div>
+
+              <div class="stat-card">
+                <div class="stat-icon-wrapper icon-green">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="3" y="3" width="7" height="7" />
+                    <rect x="14" y="3" width="7" height="7" />
+                    <rect x="14" y="14" width="7" height="7" />
+                    <rect x="3" y="14" width="7" height="7" />
+                  </svg>
+                </div>
+                <div class="stat-details">
+                  <span class="stat-metric-title">Active Portals</span>
+                  <span class="stat-metric-value" id="stat-active-portals">0</span>
+                </div>
+              </div>
+
+              <div class="stat-card">
+                <div class="stat-icon-wrapper icon-purple">
+                  <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="9 11 12 14 22 4" />
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                  </svg>
+                </div>
+                <div class="stat-details">
+                  <span class="stat-metric-title">Total Assignments</span>
+                  <span class="stat-metric-value" id="stat-total-assignments">0</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="admin-overview-tables">
+              <div class="overview-box">
+                <h3 class="box-title">Recently Added Portals</h3>
+                <div class="table-responsive">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Category</th>
+                        <th>Department</th>
+                        <th>Status</th>
+                      </tr>
+                    </thead>
+                    <tbody id="overview-recent-portals-body">
+                      <!-- Populated dynamically -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              <div class="overview-box">
+                <h3 class="box-title">Recently Registered Employees</h3>
+                <div class="table-responsive">
+                  <table class="data-table">
+                    <thead>
+                      <tr>
+                        <th>Name</th>
+                        <th>Username</th>
+                        <th>Department</th>
+                        <th>Role</th>
+                      </tr>
+                    </thead>
+                    <tbody id="overview-recent-users-body">
+                      <!-- Populated dynamically -->
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Tab 2: Portals Management -->
+          <div id="admin-tab-portals" class="admin-tab-panel">
+            <div class="tab-toolbar">
+              <div class="toolbar-search">
+                <input type="text" id="admin-portal-filter" class="form-input"
+                  placeholder="Filter portals by name or category...">
+              </div>
+              <button type="button" id="btn-open-create-portal" class="btn btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Add Portal</span>
+              </button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table" id="admin-portals-table">
+                <thead>
+                  <tr>
+                    <th>Order</th>
+                    <th>Icon</th>
+                    <th>Portal Name</th>
+                    <th>Destination URL</th>
+                    <th>Category</th>
+                    <th>Department</th>
+                    <th>Assigned Users</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-portals-tbody">
+                  <!-- Injected via script.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Admin Tab 3: User Accounts Management -->
+          <div id="admin-tab-users" class="admin-tab-panel">
+            <div class="tab-toolbar">
+              <div class="toolbar-search">
+                <input type="text" id="admin-user-filter" class="form-input"
+                  placeholder="Filter users by name, username, or department...">
+              </div>
+              <button type="button" id="btn-open-create-user" class="btn btn-primary">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="12" y1="5" x2="12" y2="19" />
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                </svg>
+                <span>Add User</span>
+              </button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table" id="admin-users-table">
+                <thead>
+                  <tr>
+                    <th>Employee ID</th>
+                    <th>Display Name</th>
+                    <th>Username</th>
+                    <th>Department</th>
+                    <th>Role</th>
+                    <th>MFA</th>
+                    <th>Status</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-users-tbody">
+                  <!-- Injected via script.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Admin Tab 4: Access Permissions Matrix (Enterprise Scalable) -->
+          <div id="admin-tab-permissions" class="admin-tab-panel">
+            <div class="permissions-explainer">
+              <div class="permissions-explainer-content">
+                <strong>Enterprise Portal Access Control:</strong> Configure and audit portal assignments for any number
+                of employees. Permissions are verified and enforced independently on every request.
+              </div>
+              <div class="perm-stats-summary">
+                <span class="perm-stat-pill"><strong id="perm-stat-total-users">0</strong> Employees</span>
+                <span class="perm-stat-pill"><strong id="perm-stat-assigned-users">0</strong> Configured</span>
+                <span class="perm-stat-pill"><strong id="perm-stat-unassigned-users">0</strong> Unassigned</span>
+              </div>
+            </div>
+
+            <!-- Hidden legacy select for backward compatibility -->
+            <select id="matrix-user-select" class="hidden">
+              <option value="">-- Choose an employee --</option>
+            </select>
+
+            <!-- Master-Detail Workspace -->
+            <div class="permissions-workspace">
+              <!-- Left Pane: Employee Directory with Instant Search, Filter & Bulk Select -->
+              <div class="permissions-sidebar">
+                <div class="perm-search-box">
+                  <svg class="perm-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="perm-user-search" class="form-input" placeholder="Search employee name, ID...">
+                </div>
+
+                <div class="perm-filters-row">
+                  <select id="perm-filter-dept" class="form-select form-select-sm">
+                    <option value="">All Departments</option>
+                  </select>
+                  <select id="perm-filter-access" class="form-select form-select-sm">
+                    <option value="all">All Access</option>
+                    <option value="assigned">Has Portals</option>
+                    <option value="unassigned">No Portals</option>
+                  </select>
+                </div>
+
+                <div class="perm-bulk-bar">
+                  <label class="perm-check-all-label">
+                    <input type="checkbox" id="perm-check-all-users">
+                    <span id="perm-selection-count">0 selected</span>
+                  </label>
+                  <button type="button" id="btn-open-bulk-assign" class="btn btn-secondary btn-sm" disabled>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                    </svg>
+                    <span>Bulk Assign</span>
+                  </button>
+                </div>
+
+                <div id="perm-user-list" class="perm-user-list">
+                  <!-- User rows injected dynamically via script.js -->
+                </div>
+              </div>
+
+              <!-- Right Pane: Employee Portal Assignment Editor -->
+              <div class="permissions-main-editor">
+                <!-- Empty state before selecting an employee -->
+                <div id="perm-editor-empty" class="perm-empty-state">
+                  <div class="perm-empty-icon">
+                    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="1.75">
+                      <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="9" cy="7" r="4"></circle>
+                      <path d="M23 21v-2a4 4 0 0 0-3-3.87"></path>
+                      <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                  </div>
+                  <h4>Select an employee to manage portal access</h4>
+                  <p>Click any employee in the directory to edit individual portal assignments, or check multiple
+                    employees to perform bulk portal assignments.</p>
+                </div>
+
+                <!-- Active editor box -->
+                <div id="matrix-portal-list-box" class="matrix-portal-list-box hidden">
+                  <div class="perm-user-banner">
+                    <div class="perm-user-banner-profile">
+                      <div id="perm-user-avatar" class="perm-avatar">AD</div>
+                      <div class="perm-user-details">
+                        <div class="perm-user-name-row">
+                          <h3 id="matrix-selected-user-name" class="perm-user-title">Employee Name</h3>
+                          <span id="perm-user-role-badge" class="status-pill status-active">User</span>
+                        </div>
+                        <div class="perm-user-meta">
+                          <span id="perm-user-meta-sub" class="perm-meta-tag">EMP-ID • Department</span>
+                          <span id="perm-user-badge-count" class="perm-count-badge">0 Portals Assigned</span>
+                        </div>
+                      </div>
+                    </div>
+                    <div class="perm-user-banner-actions">
+                      <button type="button" id="btn-copy-user-perms" class="btn btn-secondary btn-sm"
+                        title="Clone portal assignments from another employee">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                          stroke-width="2">
+                          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                        </svg>
+                        <span>Clone Access</span>
+                      </button>
+                    </div>
+                  </div>
+
+                  <div class="matrix-list-header">
+                    <div class="matrix-filter-tools">
+                      <input type="text" id="perm-portal-filter" class="form-input form-input-sm"
+                        placeholder="Filter portals by name or category...">
+                    </div>
+                    <div class="matrix-bulk-actions">
+                      <button type="button" id="btn-matrix-select-all" class="btn btn-secondary btn-sm">Select
+                        All</button>
+                      <button type="button" id="btn-matrix-deselect-all" class="btn btn-secondary btn-sm">Deselect
+                        All</button>
+                    </div>
+                  </div>
+
+                  <div id="matrix-checkbox-grid" class="matrix-checkbox-grid">
+                    <!-- Injected dynamically -->
+                  </div>
+
+                  <div class="matrix-footer">
+                    <button type="button" id="btn-save-permissions" class="btn btn-primary">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                        stroke-width="2">
+                        <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path>
+                        <polyline points="17 21 17 13 7 13 7 21"></polyline>
+                        <polyline points="7 3 7 8 15 8"></polyline>
+                      </svg>
+                      <span>Save Portal Access</span>
+                    </button>
+                    <span id="matrix-save-feedback" class="feedback-text hidden">✓ Access rules saved and enforced
+                      immediately</span>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Tab: User Personal Links (User-Wise Management) -->
+          <div id="admin-tab-personal-links" class="admin-tab-panel">
+            <div class="permissions-explainer">
+              <div class="permissions-explainer-content">
+                <strong>User Personal Links Audit:</strong> Inspect saved links grouped by individual user. Read-only
+                oversight ensures privacy isolation between users.
+              </div>
+              <div class="perm-stats-summary">
+                <span class="perm-stat-pill"><strong id="admin-plinks-stat-users">0</strong> Employees</span>
+                <span class="perm-stat-pill"><strong id="admin-plinks-stat-links">0</strong> Total Links</span>
+              </div>
+            </div>
+
+            <!-- Two-Pane Master-Detail Workspace -->
+            <div class="permissions-workspace">
+              <!-- Left Pane: User List -->
+              <div class="permissions-sidebar">
+                <div class="perm-search-box">
+                  <svg class="perm-search-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                    stroke="currentColor" stroke-width="2">
+                    <circle cx="11" cy="11" r="8"></circle>
+                    <line x1="21" y1="21" x2="16.65" y2="16.65"></line>
+                  </svg>
+                  <input type="text" id="admin-plinks-user-search" class="form-input"
+                    placeholder="Search employee by name, ID...">
+                </div>
+
+                <div class="perm-filters-row">
+                  <select id="admin-plinks-filter-dept" class="form-select form-select-sm">
+                    <option value="">All Departments</option>
+                  </select>
+                  <select id="admin-plinks-filter-haslinks" class="form-select form-select-sm">
+                    <option value="all">All Users</option>
+                    <option value="yes">Has Links</option>
+                    <option value="no">0 Links</option>
+                  </select>
+                </div>
+
+                <div id="admin-plinks-user-list" class="perm-user-list">
+                  <!-- User rows injected dynamically via script.js -->
+                </div>
+              </div>
+
+              <!-- Right Pane: User Links Inspector -->
+              <div class="permissions-main-editor">
+                <!-- Empty state when no user selected -->
+                <div id="admin-plinks-empty-user" class="perm-empty-state">
+                  <div class="perm-empty-icon">
+                    <svg width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="1.75">
+                      <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+                      <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+                    </svg>
+                  </div>
+                  <h4>Select an employee to inspect personal links</h4>
+                  <p>Click any user from the directory to review their saved personal bookmarks, organized with search,
+                    category filtering, and pagination.</p>
+                </div>
+
+                <!-- Active User Links Box -->
+                <div id="admin-plinks-details-box" class="matrix-portal-list-box hidden">
+                  <div class="perm-user-banner">
+                    <div class="perm-user-banner-profile">
+                      <div id="admin-plinks-user-avatar" class="perm-avatar">AD</div>
+                      <div class="perm-user-details">
+                        <div class="perm-user-name-row">
+                          <h3 id="admin-plinks-user-name" class="perm-user-title">Employee Name</h3>
+                          <span id="admin-plinks-user-role" class="status-pill status-active">User</span>
+                        </div>
+                        <div class="perm-user-meta">
+                          <span id="admin-plinks-user-meta" class="perm-meta-tag">EMP-ID • Department</span>
+                          <span id="admin-plinks-user-badge" class="perm-count-badge">0 Links Saved</span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Toolbar within User's Links -->
+                  <div class="matrix-list-header">
+                    <div class="matrix-filter-tools"
+                      style="display:flex; gap:0.5rem; flex-wrap:wrap; align-items:center;">
+                      <input type="text" id="admin-plinks-query" class="form-input form-input-sm"
+                        placeholder="Filter links by title, URL...">
+                      <select id="admin-plinks-category-filter" class="form-select form-select-sm"
+                        style="max-width:160px;">
+                        <option value="ALL">All Categories</option>
+                      </select>
+                      <select id="admin-plinks-sort" class="form-select form-select-sm" style="max-width:140px;">
+                        <option value="newest">Newest First</option>
+                        <option value="oldest">Oldest First</option>
+                        <option value="title">Alphabetical</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <!-- Links Table -->
+                  <div class="table-responsive">
+                    <table class="data-table" id="admin-plinks-table">
+                      <thead>
+                        <tr>
+                          <th>Title</th>
+                          <th>Destination URL</th>
+                          <th>Category</th>
+                          <th>Description</th>
+                          <th>Created Date</th>
+                          <th>Last Updated</th>
+                        </tr>
+                      </thead>
+                      <tbody id="admin-plinks-tbody">
+                        <!-- Injected dynamically -->
+                      </tbody>
+                    </table>
+                  </div>
+
+                  <!-- Pagination Controls -->
+                  <div class="plinks-pagination-bar" id="admin-plinks-pagination">
+                    <span class="pagination-info" id="admin-plinks-page-info">Showing 0 of 0</span>
+                    <div class="pagination-buttons">
+                      <button type="button" id="btn-admin-plinks-prev" class="btn btn-secondary btn-sm"
+                        disabled>Previous</button>
+                      <span id="admin-plinks-page-num" class="pagination-current-page">Page 1</span>
+                      <button type="button" id="btn-admin-plinks-next" class="btn btn-secondary btn-sm"
+                        disabled>Next</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Admin Tab 5: Security Audit Log -->
+          <div id="admin-tab-audit" class="admin-tab-panel">
+            <div class="tab-toolbar">
+              <div class="filter-group">
+                <label for="audit-filter-severity" class="filter-label">Severity:</label>
+                <select id="audit-filter-severity" class="form-select">
+                  <option value="">All Severities</option>
+                  <option value="INFO">INFO</option>
+                  <option value="WARN">WARN</option>
+                  <option value="CRITICAL">CRITICAL</option>
+                </select>
+              </div>
+              <div class="filter-group">
+                <label for="audit-filter-event" class="filter-label">Event Type:</label>
+                <select id="audit-filter-event" class="form-select">
+                  <option value="">All Events</option>
+                  <option value="AUTH_LOGIN_SUCCESS">Login Success</option>
+                  <option value="AUTH_LOGIN_FAILURE">Login Failure</option>
+                  <option value="CREDENTIAL_REVEALED">Credential Revealed</option>
+                  <option value="CREDENTIAL_SAVED">Credential Saved</option>
+                  <option value="PERMISSION_CHANGED">Permission Changed</option>
+                  <option value="ACCOUNT_CREATED">Account Created</option>
+                </select>
+              </div>
+              <button type="button" id="btn-refresh-audit" class="btn btn-secondary">Refresh Logs</button>
+            </div>
+
+            <div class="table-responsive">
+              <table class="data-table" id="admin-audit-table">
+                <thead>
+                  <tr>
+                    <th>Timestamp (UTC)</th>
+                    <th>Severity</th>
+                    <th>Event Type</th>
+                    <th>User / Target</th>
+                    <th>IP Address</th>
+                    <th>Result</th>
+                    <th>Context Details</th>
+                  </tr>
+                </thead>
+                <tbody id="admin-audit-tbody">
+                  <!-- Injected via script.js -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- ========================================== -->
+        <!-- 4. SUGARCANE CRUSHING ANALYTICS MODULE     -->
+        <!-- ========================================== -->
+        <section id="section-crushing" class="content-section hidden">
+          <!-- Module Header & Power BI Slicer Bar -->
+          <div class="crush-header-bar">
+            <div class="crush-title-box">
+              <div class="crush-title-row">
+                <div class="crush-brand-icon">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <path d="M18 20V10M12 20V4M6 20v-6"></path>
+                    <line x1="3" y1="20" x2="21" y2="20"></line>
+                  </svg>
+                </div>
+                <div>
+                  <h2 class="crush-heading">Sugarcane Crushing Analytics</h2>
+                  <p class="crush-subtext">Enterprise Power BI reporting & real-time operational dashboard</p>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top Action Controls -->
+            <div class="crush-actions-row">
+              <button type="button" id="btn-open-excel-import" class="btn btn-primary btn-sm admin-only-btn hidden">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="17 8 12 3 7 8"></polyline>
+                  <line x1="12" y1="3" x2="12" y2="15"></line>
+                </svg>
+                <span>Upload Day-Wise Excel</span>
+              </button>
+
+
+
+              <button type="button" id="btn-export-crush-excel" class="btn btn-secondary btn-sm" title="Download Excel export">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" y1="15" x2="12" y2="3"></line>
+                </svg>
+                <span>Export Excel</span>
+              </button>
+
+              <button type="button" id="btn-print-crush-report" class="btn btn-secondary btn-sm" title="Print or Save as PDF">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polyline points="6 9 6 2 18 2 18 9"></polyline>
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"></path>
+                  <rect x="6" y="14" width="12" height="8"></rect>
+                </svg>
+                <span>Print / PDF</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Power BI Interactive Slicer Filter Bar -->
+          <div class="powerbi-slicer-card">
+            <div class="slicer-header">
+              <span class="slicer-title">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3"></polygon>
+                </svg>
+                Dashboard Slicers & Dynamic Filters
+              </span>
+              <div class="quick-preset-chips">
+                <span class="chip-label">Quick:</span>
+                <button type="button" class="slicer-chip" data-range="7d">Last 7D</button>
+                <button type="button" class="slicer-chip" data-range="15d">15D</button>
+                <button type="button" class="slicer-chip" data-range="30d">30D</button>
+                <button type="button" class="slicer-chip active" data-range="season">Current Season</button>
+                <button type="button" class="slicer-chip" data-range="all">All Time</button>
+              </div>
+            </div>
+
+            <div class="slicer-controls-grid">
+              <div class="slicer-item">
+                <label for="crush-filter-season" class="slicer-label">Season Slicer</label>
+                <select id="crush-filter-season" class="slicer-select">
+                  <option value="ALL">All Seasons</option>
+                  <!-- Injected dynamically -->
+                </select>
+              </div>
+
+              <div class="slicer-item">
+                <label for="crush-filter-unit" class="slicer-label">Factory Unit</label>
+                <select id="crush-filter-unit" class="slicer-select">
+                  <option value="ALL">All Factory Units</option>
+                  <!-- Injected dynamically from database -->
+                </select>
+              </div>
+
+              <div class="slicer-item">
+                <label for="crush-filter-start" class="slicer-label">From Date</label>
+                <input type="date" id="crush-filter-start" class="slicer-input">
+              </div>
+
+              <div class="slicer-item">
+                <label for="crush-filter-end" class="slicer-label">To Date</label>
+                <input type="date" id="crush-filter-end" class="slicer-input">
+              </div>
+
+              <div class="slicer-item-actions">
+                <button type="button" id="btn-apply-crush-filters" class="btn btn-primary btn-sm" title="Apply filter range to all dashboard sections">
+                  Apply Slicers
+                </button>
+                <button type="button" id="btn-reset-crush-filters" class="btn btn-secondary btn-sm" title="Reset all slicers to active season">
+                  Reset
+                </button>
+                <button type="button" id="btn-refresh-crush-data" class="btn btn-secondary btn-sm" title="Refresh data from database">
+                  <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <polyline points="23 4 23 10 17 10"></polyline>
+                    <polyline points="1 20 1 14 7 14"></polyline>
+                    <path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"></path>
+                  </svg>
+                  <span>Refresh</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Power BI KPI Cards Banner (8 Standard Management Cards) -->
+          <div class="powerbi-kpi-grid">
+            <!-- 1. Total Crushing -->
+            <div class="powerbi-kpi-card accent-blue" title="SUM of actual crushing quantities within the selected date range">
+              <div class="kpi-top">
+                <span class="kpi-title">Total Crushing</span>
+                <span class="kpi-badge" id="kpi-total-badge">Filtered</span>
+              </div>
+              <div class="kpi-main">
+                <span id="kpi-total-crushing" class="kpi-value">0.00</span>
+                <span class="kpi-unit">MT</span>
+              </div>
+              <div class="kpi-footer">
+                <span class="kpi-sub" id="kpi-total-sub">Cumulative production in selected window</span>
+              </div>
+            </div>
+
+            <!-- 2. Today's Crushing -->
+            <div class="powerbi-kpi-card accent-emerald" title="SUM of all actual unit production records for the current operating date">
+              <div class="kpi-top">
+                <span class="kpi-title">Today's Crushing</span>
+                <span class="kpi-badge badge-live" id="kpi-today-badge">Operating</span>
+              </div>
+              <div class="kpi-main">
+                <span id="kpi-today-crushing" class="kpi-value">0.00</span>
+                <span class="kpi-unit">MT</span>
+              </div>
+              <div class="kpi-footer">
+                <span class="kpi-sub" id="kpi-today-date">Operating Date: Latest</span>
+              </div>
+            </div>
+
+            <!-- 3. Current Season Crushing -->
+            <div class="powerbi-kpi-card accent-indigo" title="SUM of production between season start date and selected reporting date">
+              <div class="kpi-top">
+                <span class="kpi-title">Current Season Crushing</span>
+                <span class="kpi-badge" id="kpi-active-season-name">Season</span>
+              </div>
+              <div class="kpi-main">
+                <span id="kpi-season-crushing" class="kpi-value">0.00</span>
+                <span class="kpi-unit">MT</span>
+              </div>
+              <div class="kpi-footer">
+                <span class="kpi-sub" id="kpi-season-progress-sub">Season-to-date crushing progress</span>
+              </div>
+            </div>
+
+            <!-- 4. Average Daily Crushing -->
+            <div class="powerbi-kpi-card accent-cyan" title="Season-to-date crushing divided by actual operating days">
+              <div class="kpi-top">
+                <span class="kpi-title">Average Daily Crushing</span>
+                <span class="kpi-badge">Daily Avg</span>
+              </div>
+              <div class="kpi-main">
+                <span id="kpi-avg-daily" class="kpi-value">0.00</span>
+                <span class="kpi-unit">MT/day</span>
+              </div>
+              <div class="kpi-footer">
+                <span class="kpi-sub" id="kpi-operating-days-text">Calculated over operating days</span>
+              </div>
+            </div>
+
+            <!-- 5. Peak Daily Crushing -->
+            <div class="powerbi-kpi-card accent-purple" title="Maximum of aggregated daily production across all active factory units">
+              <div class="kpi-top">
+                <span class="kpi-title">Peak Daily Crushing</span>
+                <span class="kpi-badge">Factory Record</span>
+              </div>
+              <div class="kpi-main">
+                <span id="kpi-highest-daily" class="kpi-value">0.00</span>
+                <span class="kpi-unit">MT</span>
+              </div>
+              <div class="kpi-footer">
+                <span class="kpi-sub" id="kpi-highest-date">Peak Date: -</span>
+              </div>
+            </div>
+
+            <!-- 6. Operating Days -->
+            <div class="powerbi-kpi-card accent-teal" title="Count of distinct dates with confirmed positive production">
+              <div class="kpi-top">
+                <span class="kpi-title">Operating Days</span>
+                <span class="kpi-badge">Active Days</span>
+              </div>
+              <div class="kpi-main">
+                <span id="kpi-op-days" class="kpi-value">0</span>
+                <span class="kpi-unit">Days</span>
+              </div>
+              <div class="kpi-footer">
+                <span class="kpi-sub">Confirmed crushing production dates</span>
+              </div>
+            </div>
+
+            <!-- 7. Active Factory Units -->
+            <div class="powerbi-kpi-card accent-rose" title="Count of active factory units from the master configuration table">
+              <div class="kpi-top">
+                <span class="kpi-title">Active Factory Units</span>
+                <span class="kpi-badge">Master</span>
+              </div>
+              <div class="kpi-main">
+                <span id="kpi-active-units" class="kpi-value">0</span>
+                <span class="kpi-unit">Units</span>
+              </div>
+              <div class="kpi-footer">
+                <span class="kpi-sub" id="kpi-active-units-sub">Nominal plant capacity</span>
+              </div>
+            </div>
+
+            <!-- 8. Reporting Coverage Today -->
+            <div class="powerbi-kpi-card accent-amber" title="Count of active factory units that submitted production reports for current date">
+              <div class="kpi-top">
+                <span class="kpi-title">Units Reporting Today</span>
+                <span class="kpi-badge" id="kpi-coverage-badge">Coverage</span>
+              </div>
+              <div class="kpi-main">
+                <span id="kpi-reporting-coverage" class="kpi-value">0 / 0</span>
+                <span class="kpi-unit">Units</span>
+              </div>
+              <div class="kpi-footer">
+                <span class="kpi-sub" id="kpi-coverage-sub">Report submissions status</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Management Insights & Operational Intelligence -->
+          <div class="crush-insights-card" id="crush-insights-card">
+            <div class="insights-header">
+              <div class="insights-title-box">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <path d="M12 2v4M12 18v4M4.93 4.93l2.83 2.83M16.24 16.24l2.83 2.83M2 12h4M18 12h4M4.93 19.07l2.83-2.83M16.24 7.76l2.83-2.83"></path>
+                </svg>
+                <div>
+                  <h4 class="insights-title">Factory Production Insights & Operational Intelligence</h4>
+                  <span class="insights-sub">Dynamic observations generated directly from verified database production calculations</span>
+                </div>
+              </div>
+              <span class="insights-badge" id="insights-last-updated">Real-Time</span>
+            </div>
+            <div class="insights-content-grid" id="insights-grid-body">
+              <!-- Dynamically populated via script.js -->
+            </div>
+          </div>
+
+          <!-- Module Sub Navigation Tabs -->
+          <div class="crush-nav-container">
+            <div class="crush-tabs-list" role="tablist">
+              <button type="button" class="crush-subnav-btn active" data-subtab="dashboard" role="tab">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="3" width="7" height="7"></rect>
+                  <rect x="14" y="14" width="7" height="7"></rect>
+                  <rect x="3" y="14" width="7" height="7"></rect>
+                </svg>
+                <span>Interactive Dashboard</span>
+              </button>
+              <button type="button" class="crush-subnav-btn" data-subtab="daywise" role="tab">Day-wise Report</button>
+              <button type="button" class="crush-subnav-btn" data-subtab="weekwise" role="tab">Week-wise Report</button>
+              <button type="button" class="crush-subnav-btn" data-subtab="monthwise" role="tab">Month-wise Report</button>
+              <button type="button" class="crush-subnav-btn" data-subtab="seasonwise" role="tab">Season-wise Report</button>
+              <button type="button" class="crush-subnav-btn" data-subtab="unitwise" role="tab">Unit-wise Report</button>
+              <button type="button" class="crush-subnav-btn admin-only-tab hidden" data-subtab="batches" role="tab">Excel Import History</button>
+              <button type="button" class="crush-subnav-btn admin-only-tab hidden" data-subtab="units" role="tab">Manage Factory Units</button>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 1: POWER BI INTERACTIVE DASHBOARD CHARTS -->
+          <div id="subview-dashboard" class="crush-subview">
+            <!-- Drilldown Breadcrumbs Bar -->
+            <div class="powerbi-drilldown-bar">
+              <span class="drilldown-label">Drill-Down:</span>
+              <nav class="drilldown-crumbs" id="drilldown-breadcrumbs">
+                <span class="crumb active" data-level="root">All Levels</span>
+              </nav>
+              <span class="drilldown-hint">Tip: Click on any chart segment or bar to drill deeper (Season → Month → Week → Day)</span>
+            </div>
+
+            <!-- Charts Grid (7 Clean, Understandable Management Visualizations) -->
+            <div class="powerbi-charts-grid">
+              <!-- Chart 1: Daily Crushing Trend -->
+              <div class="chart-card chart-span-2">
+                <div class="chart-card-header">
+                  <div>
+                    <h4 class="chart-title">1. Daily Crushing Trend (MT)</h4>
+                    <span class="chart-sub">Shows how much sugarcane was crushed each day across all active factory units</span>
+                  </div>
+                  <span class="chart-type-tag">Line Chart</span>
+                </div>
+                <div class="chart-card-body">
+                  <canvas id="chart-daily-trend" height="280"></canvas>
+                </div>
+              </div>
+
+              <!-- Chart 2: Unit-wise Performance -->
+              <div class="chart-card">
+                <div class="chart-card-header">
+                  <div>
+                    <h4 class="chart-title">2. Factory Unit Performance</h4>
+                    <span class="chart-sub" id="chart-unit-perf-sub">Tonnage contribution and operational daily average by mill unit</span>
+                  </div>
+                  <div class="chart-header-actions">
+                    <div class="chart-sort-group" id="unit-sort-controls">
+                      <button type="button" class="sort-btn active" data-sort="highest" title="Sort by highest production">Highest</button>
+                      <button type="button" class="sort-btn" data-sort="lowest" title="Sort by lowest production">Lowest</button>
+                      <button type="button" class="sort-btn" data-sort="name" title="Sort by unit number">Unit #</button>
+                    </div>
+                  </div>
+                </div>
+                <div class="chart-card-body">
+                  <canvas id="chart-unit-performance" height="260"></canvas>
+                </div>
+              </div>
+
+              <!-- Chart 3: Weekly Crushing Analysis -->
+              <div class="chart-card">
+                <div class="chart-card-header">
+                  <div>
+                    <h4 class="chart-title">3. Weekly Crushing Analysis</h4>
+                    <span class="chart-sub">Calendar week production volume and daily operational average</span>
+                  </div>
+                  <span class="chart-type-tag">Column</span>
+                </div>
+                <div class="chart-card-body">
+                  <canvas id="chart-weekly-analysis" height="260"></canvas>
+                </div>
+              </div>
+
+              <!-- Chart 4: Monthly Crushing Trend -->
+              <div class="chart-card">
+                <div class="chart-card-header">
+                  <div>
+                    <h4 class="chart-title">4. Monthly Crushing Trend</h4>
+                    <span class="chart-sub">Monthly production totals and operational progression across the season</span>
+                  </div>
+                  <span class="chart-type-tag">Column</span>
+                </div>
+                <div class="chart-card-body">
+                  <canvas id="chart-monthly-trend" height="260"></canvas>
+                </div>
+              </div>
+
+              <!-- Chart 5: Cumulative Crushing Trajectory -->
+              <div class="chart-card">
+                <div class="chart-card-header">
+                  <div>
+                    <h4 class="chart-title">5. Cumulative Crushing (Season-to-Date)</h4>
+                    <span class="chart-sub">Shows how much sugarcane the factory has crushed since the season started</span>
+                  </div>
+                  <span class="chart-type-tag">Cumulative Area</span>
+                </div>
+                <div class="chart-card-body">
+                  <canvas id="chart-cumulative-crushing" height="260"></canvas>
+                </div>
+              </div>
+
+              <!-- Chart 6: Multi-Season Comparison -->
+              <div class="chart-card">
+                <div class="chart-card-header">
+                  <div>
+                    <h4 class="chart-title">6. Multi-Season Comparison</h4>
+                    <span class="chart-sub" id="chart-season-comp-sub">Comparative multi-season benchmark across factory crushing seasons</span>
+                  </div>
+                  <span class="chart-type-tag">Bar</span>
+                </div>
+                <div class="chart-card-body">
+                  <canvas id="chart-season-comparison" height="260"></canvas>
+                </div>
+              </div>
+
+              <!-- Chart 7: Recent Period Comparison -->
+              <div class="chart-card chart-span-2">
+                <div class="chart-card-header">
+                  <div>
+                    <h4 class="chart-title">7. Recent Period vs Previous Period Comparison</h4>
+                    <span class="chart-sub">Side-by-side performance of latest 7 completed operating days vs previous 7 completed days</span>
+                  </div>
+                  <div class="chart-header-actions" id="recent-period-status-box">
+                    <!-- Populated dynamically via script.js -->
+                  </div>
+                </div>
+                <div class="chart-card-body">
+                  <canvas id="chart-daywise-comparison" height="260"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 2: DAY-WISE REPORT -->
+          <div id="subview-daywise" class="crush-subview hidden">
+            <div class="report-table-card">
+              <div class="report-table-header">
+                <div>
+                  <h3 class="report-table-title">Day-wise Crushing Report</h3>
+                  <p class="report-table-sub">Date-wise production breakdown across factory units with explicit missing data indicators</p>
+                </div>
+                <div class="report-summary-badges" id="daywise-summary-chips">
+                  <!-- Injected via script.js -->
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead id="daywise-thead">
+                    <!-- Injected dynamically via script.js -->
+                  </thead>
+                  <tbody id="daywise-tbody">
+                    <!-- Injected via script.js -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 4: WEEK-WISE REPORT -->
+          <div id="subview-weekwise" class="crush-subview hidden">
+            <div class="report-table-card">
+              <div class="report-table-header">
+                <div>
+                  <h3 class="report-table-title">Week-wise Crushing Report</h3>
+                  <p class="report-table-sub">Calendar weekly aggregation with date ranges, operating days, and daily averages</p>
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead id="weekwise-thead">
+                    <!-- Injected dynamically via script.js -->
+                  </thead>
+                  <tbody id="weekwise-tbody">
+                    <!-- Injected via script.js -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 5: MONTH-WISE REPORT -->
+          <div id="subview-monthwise" class="crush-subview hidden">
+            <div class="report-table-card">
+              <div class="report-table-header">
+                <div>
+                  <h3 class="report-table-title">Month-wise Crushing Report</h3>
+                  <p class="report-table-sub">Monthly production totals, daily averages, and seasonal progression</p>
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead id="monthwise-thead">
+                    <!-- Injected dynamically via script.js -->
+                  </thead>
+                  <tbody id="monthwise-tbody">
+                    <!-- Injected via script.js -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 6: SEASON-WISE REPORT -->
+          <div id="subview-seasonwise" class="crush-subview hidden">
+            <div class="report-table-card">
+              <div class="report-table-header">
+                <div>
+                  <h3 class="report-table-title">Season-wise Crushing Comparison</h3>
+                  <p class="report-table-sub">Comparative analysis across active and completed crushing seasons</p>
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead id="seasonwise-thead">
+                    <!-- Injected dynamically via script.js -->
+                  </thead>
+                  <tbody id="seasonwise-tbody">
+                    <!-- Injected via script.js -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 7: UNIT-WISE REPORT -->
+          <div id="subview-unitwise" class="crush-subview hidden">
+            <div class="report-table-card">
+              <div class="report-table-header">
+                <div>
+                  <h3 class="report-table-title">Factory Unit Comparison Report</h3>
+                  <p class="report-table-sub">Performance metrics, capacity, and contribution share across all factory units</p>
+                </div>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Unit #</th>
+                      <th>Unit Name</th>
+                      <th>Capacity (TCD)</th>
+                      <th>Status</th>
+                      <th>Operating Days</th>
+                      <th>Total Crushing (MT)</th>
+                      <th>Daily Average (MT/Day)</th>
+                      <th>Contribution Share (%)</th>
+                      <th>Peak Day (MT)</th>
+                    </tr>
+                  </thead>
+                  <tbody id="unitwise-tbody">
+                    <!-- Injected via script.js -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+
+          <!-- SUB-VIEW 8: EXCEL IMPORT HISTORY (ADMIN ONLY) -->
+          <div id="subview-batches" class="crush-subview hidden">
+            <div class="report-table-card">
+              <div class="report-table-header">
+                <div>
+                  <h3 class="report-table-title">Excel Import Batches & Audit Log</h3>
+                  <p class="report-table-sub">Audit trail of all uploaded Excel sheets, record counts, and error logs</p>
+                </div>
+                <button type="button" id="btn-batches-new-upload" class="btn btn-primary btn-sm">
+                  Upload New Excel File
+                </button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Batch ID</th>
+                      <th>File Name</th>
+                      <th>Total Rows</th>
+                      <th>Successful</th>
+                      <th>Duplicates</th>
+                      <th>Failed</th>
+                      <th>Imported At</th>
+                      <th>Imported By</th>
+                      <th>Action</th>
+                    </tr>
+                  </thead>
+                  <tbody id="batches-tbody">
+                    <!-- Injected via script.js -->
+                  </tbody>
+                </table>
+              </div>
+          </div>
+
+          <!-- SUB-VIEW 9: FACTORY UNITS MANAGEMENT (ADMIN) -->
+          <div id="subview-units" class="crush-subview hidden">
+            <div class="report-table-card">
+              <div class="report-table-header">
+                <div>
+                  <h3 class="report-table-title">Factory Units Configuration (N Units Supported)</h3>
+                  <p class="report-table-sub">Manage factory milling units. Add new units dynamically or let them auto-register from Excel uploads.</p>
+                </div>
+                <button type="button" id="btn-crush-add-unit" class="btn btn-primary btn-sm">
+                  + Add Factory Unit
+                </button>
+              </div>
+              <div class="table-responsive">
+                <table class="data-table">
+                  <thead>
+                    <tr>
+                      <th>Unit Number</th>
+                      <th>Unit Name</th>
+                      <th>Status</th>
+                      <th>Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody id="crush-units-tbody">
+                    <!-- Injected via script.js -->
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        </section>
+
+      </main>
+    </div> <!-- Close app-body-wrapper -->
+  </div>
+
+  <!-- ========================================== -->
+  <!-- 3. MODALS & DIALOGS                        -->
+  <!-- ========================================== -->
+
+  <!-- Modal: Portal Form (Create / Edit) -->
+  <div id="modal-portal" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-portal-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-portal-title" class="modal-title">Create New Portal</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-portal" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-portal" novalidate>
+        <input type="hidden" id="portal-form-id" name="id">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="portal-form-name" class="form-label">Portal Name *</label>
+            <input type="text" id="portal-form-name" class="form-input" placeholder="e.g. Workday HR Portal" required>
+          </div>
+
+          <div class="form-group">
+            <label for="portal-form-url" class="form-label">Destination URL *</label>
+            <input type="url" id="portal-form-url" class="form-input" placeholder="https://..." required>
+            <span class="form-hint">Must begin with https:// or http://</span>
+          </div>
+
+          <div class="form-group">
+            <label for="portal-form-desc" class="form-label">Description</label>
+            <textarea id="portal-form-desc" class="form-textarea" rows="2"
+              placeholder="Brief explanation of the system's purpose..."></textarea>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label for="portal-form-category" class="form-label">Category</label>
+              <input type="text" id="portal-form-category" class="form-input"
+                placeholder="e.g. Human Resources, Engineering" list="category-suggestions">
+              <datalist id="category-suggestions">
+                <option value="Human Resources">
+                <option value="IT & Infrastructure">
+                <option value="Engineering">
+                <option value="Product & Operations">
+                <option value="Sales & Support">
+                <option value="Finance & Billing">
+                <option value="Security & Compliance">
+                <option value="Collaboration">
+              </datalist>
+            </div>
+
+            <div class="form-group">
+              <label for="portal-form-dept" class="form-label">Department</label>
+              <input type="text" id="portal-form-dept" class="form-input" placeholder="e.g. All Employees, Finance">
+            </div>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label for="portal-form-order" class="form-label">Display Order</label>
+              <input type="number" id="portal-form-order" class="form-input" min="1" max="999" value="1">
+            </div>
+
+            <div class="form-group form-group-checkbox">
+              <label class="checkbox-label">
+                <input type="checkbox" id="portal-form-active" checked>
+                <span>Active (visible to assigned users)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Icon upload and preview -->
+          <div class="form-group">
+            <label class="form-label">Portal Icon / Logo</label>
+            <div class="icon-upload-wrapper">
+              <div class="icon-preview-box" id="portal-icon-preview">
+                <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <circle cx="12" cy="12" r="10" />
+                  <line x1="2" y1="12" x2="22" y2="12" />
+                  <path
+                    d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z" />
+                </svg>
+              </div>
+              <div class="icon-upload-controls">
+                <input type="file" id="portal-icon-file" class="file-input" accept="image/png,image/jpeg,image/webp">
+                <input type="hidden" id="portal-form-icon-val" value="globe">
+                <span class="form-hint">Max 2MB. Validated & re-encoded to clean PNG automatically.</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-portal">Cancel</button>
+          <button type="submit" id="btn-save-portal" class="btn btn-primary">Save Portal</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: User Form (Create / Edit) -->
+  <div id="modal-user" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-user-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-user-title" class="modal-title">Create User Account</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-user" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-user" novalidate>
+        <input type="hidden" id="user-form-id">
+        <div class="modal-body">
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label for="user-form-username" class="form-label">Username *</label>
+              <input type="text" id="user-form-username" class="form-input" placeholder="e.g. jdoe" required>
+            </div>
+            <div class="form-group">
+              <label for="user-form-empid" class="form-label">Employee ID</label>
+              <input type="text" id="user-form-empid" class="form-input" placeholder="e.g. EMP-1044">
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="user-form-display" class="form-label">Display Name *</label>
+            <input type="text" id="user-form-display" class="form-input" placeholder="e.g. Jane Doe" required>
+          </div>
+
+          <div class="form-row-2col">
+            <div class="form-group">
+              <label for="user-form-dept" class="form-label">Department</label>
+              <input type="text" id="user-form-dept" class="form-input" placeholder="e.g. Finance, IT, Sales">
+            </div>
+            <div class="form-group">
+              <label for="user-form-role" class="form-label">Role *</label>
+              <select id="user-form-role" class="form-select">
+                <option value="user">User (Standard Employee)</option>
+                <option value="admin">Administrator</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="user-pwd-group" class="form-group">
+            <label for="user-form-pwd" class="form-label">Initial Password * (min 9 chars, A-Z, a-z, 0-9, special char)</label>
+            <input type="password" id="user-form-pwd" class="form-input" placeholder="Min 9 chars (capital, small, number, special char)" minlength="9">
+            <span class="form-hint">Must contain uppercase, lowercase, number & special character. Hashed with Argon2id.</span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-user">Cancel</button>
+          <button type="submit" id="btn-save-user" class="btn btn-primary">Save User Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Admin Reset Password -->
+  <div id="modal-reset-pwd" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-reset-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-reset-title" class="modal-title">Reset User Password</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-reset-pwd">✕</button>
+      </div>
+      <form id="form-reset-pwd" method="POST" action="#" onsubmit="return false;" novalidate>
+        <input type="hidden" id="reset-user-id">
+        <div class="modal-body">
+          <p>Reset password for <strong id="reset-user-name">User</strong>. All existing active sessions for this
+            account will be invalidated immediately.</p>
+
+          <div class="form-group">
+            <label for="reset-new-pwd" class="form-label">New Password (leave blank to auto-generate)</label>
+            <input type="text" id="reset-new-pwd" class="form-input" placeholder="Auto-generated secure passphrase">
+          </div>
+
+          <div class="form-group form-group-checkbox">
+            <label class="checkbox-label">
+              <input type="checkbox" id="reset-require-change" checked>
+              <span>Require employee to change password on next sign-in</span>
+            </label>
+          </div>
+
+          <div id="reset-generated-result" class="alert alert-success hidden">
+            <span>Temporary Password: <strong id="reset-generated-pwd-text" class="selectable-code"></strong></span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-reset-pwd">Close</button>
+          <button type="submit" id="btn-submit-reset-pwd" class="btn btn-danger">Confirm Password Reset</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Credential Vault Manager -->
+  <div id="modal-vault" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-vault-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div class="vault-modal-title-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            class="vault-icon">
+            <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
+            <path d="M7 11V7a5 5 0 0 1 10 0v4" />
+          </svg>
+          <h3 id="modal-vault-title" class="modal-title">Encrypted Credential Vault</h3>
+        </div>
+        <button type="button" class="btn-close-modal" data-close="modal-vault">✕</button>
+      </div>
+
+      <!-- View Credentials Panel (Active after password verification) -->
+      <div id="vault-view-section">
+        <div class="modal-body">
+          <div class="vault-portal-header">
+            <div>
+              <h4 id="vault-view-portal-name" class="vault-view-portal-title">Portal</h4>
+              <a id="vault-view-portal-url" href="#"
+                class="vault-view-portal-link"></a>
+            </div>
+            <span class="vault-secured-pill">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+              </svg>
+              <span>AES-256 Encrypted</span>
+            </span>
+          </div>
+
+          <div class="vault-details-card">
+            <div class="vault-field-group">
+              <label class="vault-field-label">Saved Login ID / Username</label>
+              <div class="vault-field-box">
+                <span id="vault-view-username" class="vault-field-text">—</span>
+                <button type="button" id="btn-vault-copy-user" class="btn-icon-copy" title="Copy Username">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                  </svg>
+                  <span>Copy</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="vault-field-group">
+              <label class="vault-field-label">Portal Password</label>
+              <div class="vault-field-box">
+                <span id="vault-view-password" class="vault-field-text password-masked">••••••••••••</span>
+                <div class="vault-field-actions">
+                  <button type="button" id="btn-vault-reveal-pwd" class="btn-icon-addon"
+                    title="Toggle password visibility">
+                    <svg id="vault-reveal-icon" class="eye-icon" width="16" height="16" viewBox="0 0 24 24" fill="none"
+                      stroke="currentColor" stroke-width="2">
+                      <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                      <circle cx="12" cy="12" r="3" />
+                    </svg>
+                  </button>
+                  <button type="button" id="btn-vault-copy-pwd" class="btn-icon-copy" title="Copy Password">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                    </svg>
+                    <span>Copy</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div id="vault-view-notes-wrap" class="vault-field-group hidden">
+              <label class="vault-field-label">Personal Notes</label>
+              <div id="vault-view-notes" class="vault-notes-text"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-vault-delete" class="btn btn-outline-danger">Delete</button>
+          <div style="flex: 1;"></div>
+          <button type="button" id="btn-vault-edit" class="btn btn-secondary">Edit Credentials</button>
+          <button type="button" class="btn btn-primary" data-close="modal-vault">Close</button>
+        </div>
+      </div>
+
+      <!-- Edit / Save Credentials Form -->
+      <form id="form-vault" class="hidden" novalidate>
+        <input type="hidden" id="vault-portal-id">
+        <div class="modal-body">
+          <p class="vault-explainer">Store your personal login username and password for <strong
+              id="vault-portal-name">Portal</strong>. Credentials are encrypted at rest with AES-256-GCM.</p>
+
+          <div class="form-group">
+            <label for="vault-username" class="form-label">Portal Login ID / Username *</label>
+            <input type="text" id="vault-username" class="form-input" placeholder="e.g. employee@company.com" required>
+          </div>
+
+          <div class="form-group">
+            <label for="vault-password" class="form-label">Portal Password *</label>
+            <div class="input-wrapper password-input-wrapper">
+              <input type="password" id="vault-password" class="form-input" placeholder="Enter portal password"
+                required>
+              <button type="button" id="btn-toggle-vault-pwd" class="btn-icon-addon"
+                aria-label="Toggle password visibility">
+                <svg class="eye-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                  stroke-width="2">
+                  <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="form-group">
+            <label for="vault-notes" class="form-label">Optional Notes</label>
+            <textarea id="vault-notes" class="form-textarea" rows="2"
+              placeholder="e.g. SSO profile or 2FA PIN reminder..."></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" id="btn-vault-cancel-edit" class="btn btn-secondary">Cancel</button>
+          <button type="submit" id="btn-save-credential" class="btn btn-primary">Save Encrypted Credentials</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Re-Authentication for Vault Reveal -->
+  <div id="modal-reauth" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-reauth-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-reauth-title" class="modal-title">Security Verification</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-reauth">✕</button>
+      </div>
+      <form id="form-reauth" method="POST" action="#" onsubmit="return false;" novalidate>
+        <div class="modal-body">
+          <p class="reauth-notice">To reveal or copy saved external credentials, confirm your account password.</p>
+
+          <div class="form-group">
+            <label for="reauth-password" class="form-label">Account Password</label>
+            <input type="password" id="reauth-password" class="form-input" placeholder="Enter account password" required
+              autofocus>
+          </div>
+
+          <div id="reauth-mfa-group" class="form-group hidden">
+            <label for="reauth-mfa-code" class="form-label">MFA Authenticator Code</label>
+            <input type="text" id="reauth-mfa-code" class="form-input" placeholder="6-digit code" maxlength="6">
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-reauth">Cancel</button>
+          <button type="submit" id="btn-submit-reauth" class="btn btn-primary">Verify & Unlock Vault</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Change Password -->
+  <div id="modal-change-pwd" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-change-pwd-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-change-pwd-title" class="modal-title">Change Account Password</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-change-pwd">✕</button>
+      </div>
+      <form id="form-change-pwd" method="POST" action="#" onsubmit="return false;" novalidate>
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="pwd-current" class="form-label">Current Password *</label>
+            <input type="password" id="pwd-current" class="form-input" required>
+          </div>
+
+          <div class="form-group">
+            <label for="pwd-new" class="form-label">New Password * (min 9 chars, A-Z, a-z, 0-9, special char)</label>
+            <input type="password" id="pwd-new" class="form-input" minlength="9" placeholder="Min 9 chars (capital, small, number, special char)" required>
+          </div>
+
+          <div class="form-group">
+            <label for="pwd-confirm" class="form-label">Confirm New Password *</label>
+            <input type="password" id="pwd-confirm" class="form-input" minlength="9" placeholder="Re-enter password" required>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-change-pwd">Cancel</button>
+          <button type="submit" id="btn-submit-change-pwd" class="btn btn-primary">Update Password</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: MFA Login Verification Challenge -->
+  <div id="modal-mfa-verify" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-mfa-verify-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-mfa-verify-title" class="modal-title">Two-Factor Authentication</h3>
+        <button type="button" class="btn-close-modal" id="btn-close-mfa-verify" data-close="modal-mfa-verify" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-mfa-verify" novalidate>
+        <div class="modal-body">
+          <div class="mfa-verify-icon-wrap" style="text-align: center; margin-bottom: 1.25rem;">
+            <div style="display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; border-radius: 50%; background: var(--primary-50); color: var(--primary-600); margin-bottom: 0.75rem;">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+              </svg>
+            </div>
+            <p style="margin: 0; font-weight: 600; color: var(--text-primary); font-size: 1rem;" id="mfa-verify-user-prompt">Verification Required</p>
+            <p class="text-muted text-xs" style="margin-top: 0.35rem; line-height: 1.4;">
+              Enter the 6-digit code from your authenticator app (Google Authenticator, Microsoft Authenticator) or enter a single-use backup recovery code.
+            </p>
+          </div>
+
+          <div id="mfa-verify-alert" class="alert alert-error hidden" role="alert">
+            <span class="alert-icon">⚠️</span>
+            <span id="mfa-verify-alert-text" class="alert-message">Invalid verification code</span>
+          </div>
+
+          <div class="form-group">
+            <label for="mfa-verify-code" class="form-label font-bold">Security Code</label>
+            <div class="input-wrapper">
+              <input type="text" id="mfa-verify-code" class="form-input text-center font-mono"
+                placeholder="000000" maxlength="32" autocomplete="one-time-code" required autofocus
+                style="letter-spacing: 0.18em; font-size: 1.35rem; font-weight: 700; height: 48px;">
+            </div>
+            <span class="form-hint text-center" style="display: block; margin-top: 0.35rem;">6-digit TOTP code or backup recovery code</span>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" id="btn-cancel-mfa-verify" data-close="modal-mfa-verify">Cancel</button>
+          <button type="submit" id="btn-submit-mfa-verify" class="btn btn-primary">
+            <span class="btn-text">Verify &amp; Sign In</span>
+            <span class="spinner hidden" id="mfa-verify-spinner"></span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: MFA Enrollment / Setup -->
+  <div id="modal-mfa-enroll" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-mfa-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-mfa-title" class="modal-title">Two-Factor Authentication Setup</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-mfa-enroll">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="mfa-step-setup">
+          <p class="mfa-instructions">Scan this QR code with your authenticator app (Google Authenticator, Microsoft
+            Authenticator, 1Password, or Authy):</p>
+          <div class="qr-container">
+            <img id="mfa-qr-image" src="" alt="MFA QR Code" class="qr-img">
+          </div>
+          <p class="mfa-secret-text">Or enter secret manually: <code id="mfa-secret-code"
+              class="selectable-code"></code></p>
+
+          <form id="form-mfa-confirm" novalidate>
+            <div class="form-group">
+              <label for="mfa-confirm-code" class="form-label">Enter 6-Digit Authenticator Code to Activate:</label>
+              <input type="text" id="mfa-confirm-code" class="form-input text-center font-mono" maxlength="6"
+                placeholder="000000" required>
+            </div>
+            <button type="submit" id="btn-confirm-mfa" class="btn btn-primary btn-block">Confirm & Activate MFA</button>
+          </form>
+        </div>
+
+        <div id="mfa-step-recovery" class="hidden">
+          <div class="alert alert-warning">
+            <strong>Important:</strong> Save your single-use recovery codes. Each code can be used once if you lose
+            access to your authenticator device.
+          </div>
+          <div class="recovery-codes-grid" id="mfa-recovery-codes-list"></div>
+          <button type="button" class="btn btn-primary btn-block" data-close="modal-mfa-enroll">I Have Saved My Recovery
+            Codes</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Active Sessions Manager -->
+  <div id="modal-sessions" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-sessions-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-sessions-title" class="modal-title">Active Logged-In Sessions</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-sessions">✕</button>
+      </div>
+      <div class="modal-body">
+        <p class="sessions-explainer">Review all active devices logged into your account. You can revoke any unfamiliar
+          session immediately.</p>
+        <div class="sessions-list" id="sessions-list-container">
+          <!-- Injected via script.js -->
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modal-sessions">Close</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Bulk Permissions Assignment -->
+  <div id="modal-bulk-perms" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-bulk-title">
+    <div class="modal-dialog modal-dialog-lg">
+      <div class="modal-header">
+        <div class="vault-modal-title-wrap">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+          </svg>
+          <h3 id="modal-bulk-title" class="modal-title">Bulk Portal Access Assignment</h3>
+        </div>
+        <button type="button" class="btn-close-modal" data-close="modal-bulk-perms">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="bulk-intro-card">
+          <p>Targeting <strong id="bulk-target-count">0 employees</strong>: <span id="bulk-target-summary"
+              class="text-muted"></span></p>
+        </div>
+
+        <div class="form-group">
+          <label class="form-label font-bold">Assignment Mode:</label>
+          <div class="bulk-mode-options">
+            <label class="bulk-mode-radio">
+              <input type="radio" name="bulk-mode" value="grant" checked>
+              <div>
+                <strong>Grant Selected Portals (Recommended)</strong>
+                <div class="text-muted text-xs">Add checked portals to all selected employees without removing existing
+                  access.</div>
+              </div>
+            </label>
+            <label class="bulk-mode-radio">
+              <input type="radio" name="bulk-mode" value="revoke">
+              <div>
+                <strong>Revoke Selected Portals</strong>
+                <div class="text-muted text-xs">Remove checked portals from all selected employees.</div>
+              </div>
+            </label>
+            <label class="bulk-mode-radio">
+              <input type="radio" name="bulk-mode" value="replace">
+              <div>
+                <strong>Replace Entire Access</strong>
+                <div class="text-muted text-xs">Overwrite permissions so selected employees have ONLY the checked
+                  portals.</div>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <div class="bulk-portals-header">
+            <label class="form-label font-bold">Portals to Apply:</label>
+            <div class="matrix-bulk-actions">
+              <button type="button" id="btn-bulk-select-all" class="btn btn-secondary btn-xs">Select All</button>
+              <button type="button" id="btn-bulk-deselect-all" class="btn btn-secondary btn-xs">Deselect All</button>
+            </div>
+          </div>
+          <div id="bulk-portal-grid" class="matrix-checkbox-grid">
+            <!-- Portals injected dynamically -->
+          </div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modal-bulk-perms">Cancel</button>
+        <button type="button" id="btn-submit-bulk-perms" class="btn btn-primary">Apply Bulk Permissions</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Clone / Copy Permissions from Another User -->
+  <div id="modal-clone-perms" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-clone-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-clone-title" class="modal-title">Clone Portal Access</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-clone-perms">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Copy all assigned portals from an existing employee to <strong id="clone-target-user-name">Employee</strong>:
+        </p>
+        <div class="form-group">
+          <label for="clone-source-user-select" class="form-label">Source Employee:</label>
+          <select id="clone-source-user-select" class="form-select">
+            <option value="">-- Choose source employee --</option>
+          </select>
+        </div>
+        <div id="clone-preview-box" class="clone-preview-box hidden">
+          <label class="form-label text-xs">Portals to be copied (<span id="clone-preview-count">0</span>):</label>
+          <div id="clone-portal-tags" class="clone-portal-tags"></div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modal-clone-perms">Cancel</button>
+        <button type="button" id="btn-confirm-clone-perms" class="btn btn-primary">Copy & Apply Access</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Personal Link Form (Create / Edit) -->
+  <div id="modal-personal-link" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-plink-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <h3 id="modal-plink-title" class="modal-title">Add Personal Link</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-personal-link"
+          aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-personal-link" novalidate>
+        <input type="hidden" id="plink-form-id">
+        <div class="modal-body">
+          <div class="form-group">
+            <label for="plink-form-title" class="form-label">Link Title *</label>
+            <input type="text" id="plink-form-title" class="form-input"
+              placeholder="e.g. Jira Project Board, Internal Docs" maxlength="100" required>
+          </div>
+
+          <div class="form-group">
+            <label for="plink-form-url" class="form-label">Destination URL *</label>
+            <input type="url" id="plink-form-url" class="form-input" placeholder="https://..." required>
+            <span class="form-hint">Must begin with https:// or http://</span>
+          </div>
+
+          <div class="form-group">
+            <label for="plink-form-category" class="form-label">Category</label>
+            <input type="text" id="plink-form-category" class="form-input"
+              placeholder="e.g. Daily Shortcuts, Tools, Documentation" list="plink-category-suggestions" maxlength="50">
+            <datalist id="plink-category-suggestions">
+              <option value="Daily Shortcuts">
+              <option value="Tools">
+              <option value="Documentation">
+              <option value="Reporting & Analytics">
+              <option value="External Portals">
+              <option value="Learning & Resources">
+            </datalist>
+          </div>
+
+          <div class="form-group">
+            <label for="plink-form-desc" class="form-label">Description (Optional)</label>
+            <textarea id="plink-form-desc" class="form-textarea" rows="2"
+              placeholder="Brief note about what this bookmark is used for..." maxlength="300"></textarea>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-personal-link">Cancel</button>
+          <button type="submit" id="btn-save-plink" class="btn btn-primary">Save Personal Link</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Confirm Delete Personal Link -->
+  <div id="modal-delete-plink" class="modal-overlay hidden" role="dialog" aria-modal="true"
+    aria-labelledby="modal-del-plink-title">
+    <div class="modal-dialog modal-sm">
+      <div class="modal-header">
+        <h3 id="modal-del-plink-title" class="modal-title">Delete Personal Link</h3>
+        <button type="button" class="btn-close-modal" data-close="modal-delete-plink">✕</button>
+      </div>
+      <div class="modal-body">
+        <p>Are you sure you want to delete <strong id="delete-plink-title-text">this link</strong>?</p>
+        <p class="text-muted text-xs" style="margin-top:0.5rem;">This bookmark will be removed from your personal
+          links immediately.</p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modal-delete-plink">Cancel</button>
+        <button type="button" id="btn-confirm-delete-plink" class="btn btn-danger">Confirm Delete</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- MODAL: EXCEL IMPORT & LIVE PREVIEW         -->
+  <!-- ========================================== -->
+  <div id="modal-crush-import" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-crush-import-title">
+    <div class="modal-dialog modal-lg">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-crush-import-title" class="modal-title">Upload Sugarcane Crushing Excel File</h3>
+          <p class="modal-subtitle">Required columns: <code>Date</code>, <code>Unit Number</code>, <code>Total Crushing</code></p>
+        </div>
+        <button type="button" class="btn-close-modal" data-close="modal-crush-import" aria-label="Close modal">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- Step 1: Upload Zone -->
+        <div id="import-step-upload">
+          <div class="upload-dropzone" id="excel-dropzone">
+            <svg class="dropzone-icon" width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+              <polyline points="17 8 12 3 7 8"></polyline>
+              <line x1="12" y1="3" x2="12" y2="15"></line>
+            </svg>
+            <h4 class="dropzone-title">Select or drag & drop crushing Excel file</h4>
+            <p class="dropzone-sub">Supports <strong>.xlsx</strong> and <strong>.xls</strong> up to 20MB</p>
+            <input type="file" id="excel-file-input" accept=".xlsx, .xls" class="hidden">
+            <button type="button" id="btn-choose-excel" class="btn btn-primary" style="margin-top: 12px;">
+              Choose Excel File
+            </button>
+            <div style="margin-top: 16px;">
+              <a href="/api/crushing/template/excel" class="text-link-download">
+                📥 Download Standard Excel Sample Template (.xlsx)
+              </a>
+            </div>
+          </div>
+          <div id="import-upload-spinner" class="spinner-container hidden">
+            <span class="spinner"></span>
+            <p>Validating Excel headers, types, and detecting duplicates...</p>
+          </div>
+        </div>
+
+        <!-- Step 2: Live Validation Preview -->
+        <div id="import-step-preview" class="hidden">
+          <div class="preview-metrics-banner">
+            <div class="preview-stat-chip chip-total">
+              <span class="chip-label">Total Rows:</span>
+              <span class="chip-value" id="preview-stat-total">0</span>
+            </div>
+            <div class="preview-stat-chip chip-valid">
+              <span class="chip-label">Valid Records:</span>
+              <span class="chip-value" id="preview-stat-valid">0</span>
+            </div>
+            <div class="preview-stat-chip chip-dup">
+              <span class="chip-label">Duplicates:</span>
+              <span class="chip-value" id="preview-stat-dup">0</span>
+            </div>
+            <div class="preview-stat-chip chip-fail">
+              <span class="chip-label">Failed / Invalid:</span>
+              <span class="chip-value" id="preview-stat-failed">0</span>
+            </div>
+          </div>
+
+          <div class="duplicate-policy-box">
+            <label class="form-label" style="font-weight: 600;">Duplicate Handling Strategy:</label>
+            <div class="radio-group-horizontal">
+              <label class="radio-label">
+                <input type="radio" name="dup-strategy" value="skip" checked>
+                <span>Skip duplicate rows (Safest - prevents accidental double-counting)</span>
+              </label>
+              <label class="radio-label">
+                <input type="radio" name="dup-strategy" value="overwrite">
+                <span>Update / Overwrite existing records with new values</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="preview-table-container">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Row #</th>
+                  <th>Date</th>
+                  <th>Unit Number</th>
+                  <th>Total Crushing (MT)</th>
+                  <th>Validation Status</th>
+                  <th>Details / Error</th>
+                </tr>
+              </thead>
+              <tbody id="preview-records-tbody">
+                <!-- Injected via script.js -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Step 3: Success Confirmation -->
+        <div id="import-step-success" class="hidden">
+          <div class="success-alert-box">
+            <div class="success-icon">✓</div>
+            <h3 class="success-title">Excel Crushing Data Successfully Imported!</h3>
+            <p class="success-desc" id="import-success-summary">50 records were imported into the database.</p>
+            <div id="import-failed-actions" class="hidden" style="margin-top: 16px;">
+              <button type="button" id="btn-download-import-errors" class="btn btn-secondary btn-sm">
+                📥 Download Failed Records (.xlsx)
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modal-crush-import">Close</button>
+        <button type="button" id="btn-cancel-preview" class="btn btn-secondary hidden">Back to File Select</button>
+        <button type="button" id="btn-commit-import" class="btn btn-primary hidden">
+          <span class="btn-text" id="btn-commit-import-text">Confirm & Import</span>
+          <span class="spinner hidden" id="import-commit-spinner"></span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+
+
+  <!-- ========================================== -->
+  <!-- MODAL: ADD / EDIT FACTORY UNIT             -->
+  <!-- ========================================== -->
+  <div id="modal-crush-unit" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="modal-crush-unit-title">
+    <div class="modal-dialog">
+      <div class="modal-header">
+        <div>
+          <h3 id="modal-crush-unit-title" class="modal-title">Add Factory Unit</h3>
+          <p class="modal-subtitle">Configure milling unit with unique number and display name</p>
+        </div>
+        <button type="button" class="btn-close-modal" data-close="modal-crush-unit" aria-label="Close modal">✕</button>
+      </div>
+      <form id="form-crush-unit">
+        <div class="modal-body">
+          <input type="hidden" id="unit-form-id">
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="unit-form-number" class="form-label" style="display:block; margin-bottom: 0.25rem; font-weight: 600;">Unit Number <span style="color:#ef4444;">*</span></label>
+            <input type="number" id="unit-form-number" class="form-input" style="width:100%; padding: 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px;" required min="1" placeholder="e.g. 3">
+            <small style="color: #64748b; font-size: 12px; display: block; margin-top: 4px;">Matches the Unit Number in your Excel sheets (e.g. 1, 2, 3...)</small>
+          </div>
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="unit-form-name" class="form-label" style="display:block; margin-bottom: 0.25rem; font-weight: 600;">Unit Name <span style="color:#ef4444;">*</span></label>
+            <input type="text" id="unit-form-name" class="form-input" style="width:100%; padding: 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px;" required placeholder="e.g. Unit 3 - High Recovery Mill (4500 TCD)">
+          </div>
+          <div class="form-group" style="margin-bottom: 1rem;">
+            <label for="unit-form-status" class="form-label" style="display:block; margin-bottom: 0.25rem; font-weight: 600;">Status</label>
+            <select id="unit-form-status" class="form-input" style="width:100%; padding: 0.5rem; border: 1px solid #cbd5e1; border-radius: 6px;">
+              <option value="active">Active</option>
+              <option value="inactive">Inactive</option>
+            </select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-crush-unit">Cancel</button>
+          <button type="submit" class="btn btn-primary" id="btn-save-unit-submit">Save Unit</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Vendor Libraries: Chart.js & SheetJS / XLSX -->
+  <script src="/vendor/chart.js"></script>
+  <script src="/vendor/xlsx.full.min.js"></script>
+
+  <!-- Main JavaScript Bundle -->
+  <script src="/script.js?v=2.5"></script>
+</body>
+
+</html>
