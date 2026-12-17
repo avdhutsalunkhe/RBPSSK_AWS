@@ -10,6 +10,7 @@ import { PublicOnly } from './PublicOnly';
 import { AppLayout } from '../components/layout/AppLayout';
 
 // Pages
+import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { PersonalLinksPage } from '../pages/personal-links/PersonalLinksPage';
@@ -37,6 +38,9 @@ import { PortalDetailPage } from '../pages/portals/PortalDetailPage';
 export function AppRoutes() {
   return (
     <Routes>
+      {/* Public Landing Page */}
+      <Route path="/" element={<LandingPage />} />
+
       {/* Public Only (Redirects authenticated users to /dashboard) */}
       <Route element={<PublicOnly />}>
         <Route path="/login" element={<LoginPage />} />
@@ -48,7 +52,6 @@ export function AppRoutes() {
       {/* Protected Workspace (Requires valid login & verified MFA) */}
       <Route element={<RequireAuth />}>
         <Route element={<AppLayout />}>
-          <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/portals/:id" element={<PortalDetailPage />} />
           <Route path="/personal-links" element={<PersonalLinksPage />} />
