@@ -2,6 +2,8 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const { v4: uuidv4 } = require('uuid');
+const XLSX = require('xlsx');
+const multer = require('multer');
 
 /**
  * Modular Administrator Router
@@ -38,6 +40,11 @@ module.exports = function createAdminRoutes(deps) {
   if (!fs.existsSync(BANNERS_DIR)) {
     try { fs.mkdirSync(BANNERS_DIR, { recursive: true }); } catch (e) {}
   }
+
+  const xlsxUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024 }
+  });
 
   // Helper to handle optional icon file uploads in multipart forms
   const uploadIconMiddleware = (req, res, next) => {
@@ -1046,6 +1053,219 @@ module.exports = function createAdminRoutes(deps) {
       assignedStreams
     });
   };
+
+  router.get('/permissions/sample-xlsx', async (req, res) => {
+    try {
+      const [users, portals, permissions] = await Promise.all([
+        readJsonFile(USERS_FILE, []),
+        readJsonFile(PORTALS_FILE, []),
+        readJsonFile(PERMISSIONS_FILE, {})
+      ]);
+
+      const portalNameById = new Map(portals.map(p => [String(p.id), p.name]));
+
+      const rows = users.map(u => {
+        const assignedIds = Array.isArray(permissions[u.id]) ? permissions[u.id] : [];
+        const assignedNames = assignedIds
+          .map(id => portalNameById.get(String(id)))
+          .filter(Boolean)
+          .join(', ');
+
+        return {
+          username: u.username,
+          displayName: u.displayName || u.username,
+          portals: assignedNames,
+          canAccessCrushing: u.canAccessCrushing === true ? 'TRUE' : 'FALSE',
+          canAccessTools: u.canAccessTools === true ? 'TRUE' : 'FALSE',
+          canAccessCentralPortal: u.canAccessCentralPortal === true ? 'TRUE' : 'FALSE',
+          canUploadProduction: u.canUploadProduction === true ? 'TRUE' : 'FALSE'
+        };
+      });
+
+      if (rows.length === 0) {
+        rows.push({
+          username: '2661',
+          displayName: 'Sample Employee',
+          portals: portals.slice(0, 2).map(p => p.name).join(', '),
+          canAccessCrushing: 'FALSE',
+          canAccessTools: 'FALSE',
+          canAccessCentralPortal: 'FALSE',
+          canUploadProduction: 'FALSE'
+        });
+      }
+
+      const wb = XLSX.utils.book_new();
+      const ws = XLSX.utils.json_to_sheet(rows);
+      ws['!cols'] = [
+        { wch: 18 },
+        { wch: 24 },
+        { wch: 48 },
+        { wch: 18 },
+        { wch: 16 },
+        { wch: 22 },
+        { wch: 20 }
+      ];
+      XLSX.utils.book_append_sheet(wb, ws, 'Permissions');
+
+      const portalRefRows = portals.map(p => ({
+        name: p.name,
+        category: p.category || '',
+        id: p.id
+      }));
+      const refWs = XLSX.utils.json_to_sheet(portalRefRows);
+      refWs['!cols'] = [{ wch: 30 }, { wch: 22 }, { wch: 40 }];
+      XLSX.utils.book_append_sheet(wb, refWs, 'Available_Portals');
+
+      const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
+      res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+      res.setHeader('Content-Disposition', 'attachment; filename="permissions_sample.xlsx"');
+      return res.send(buffer);
+    } catch (err) {
+      return res.status(500).json({ error: 'Failed to generate sample Excel file' });
+    }
+  });
+
+  router.post('/permissions/import-xlsx', (req, res, next) => {
+    xlsxUpload.single('file')(req, res, (err) => {
+      if (err) return res.status(400).json({ error: err.message });
+      next();
+    });
+  }, async (req, res) => {
+    if (!req.file || !req.file.buffer) {
+      return res.status(400).json({ error: 'Please upload an Excel (.xlsx / .xls / .csv) file' });
+    }
+
+    try {
+      const mode = String(req.body?.mode || 'replace').toLowerCase() === 'merge' ? 'merge' : 'replace';
+      const wb = XLSX.read(req.file.buffer, { type: 'buffer' });
+      const sheetName = wb.SheetNames.includes('Permissions') ? 'Permissions' : wb.SheetNames[0];
+      const sheet = wb.Sheets[sheetName];
+      const rows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+      if (!Array.isArray(rows) || rows.length === 0) {
+        return res.status(400).json({ error: 'Uploaded spreadsheet is empty' });
+      }
+
+      const [users, portals, permissions] = await Promise.all([
+        readJsonFile(USERS_FILE, []),
+        readJsonFile(PORTALS_FILE, []),
+        readJsonFile(PERMISSIONS_FILE, {})
+      ]);
+
+      const userByUsername = new Map(users.map(u => [String(u.username || '').trim().toLowerCase(), u]));
+      const portalByNameOrId = new Map();
+      portals.forEach(p => {
+        if (p.name) portalByNameOrId.set(String(p.name).trim().toLowerCase(), String(p.id));
+        if (p.id) portalByNameOrId.set(String(p.id).trim().toLowerCase(), String(p.id));
+      });
+
+      const parseExcelBool = (val) => {
+        if (val === undefined || val === null || val === '') return undefined;
+        const s = String(val).trim().toLowerCase();
+        if (['true', '1', 'yes', 'y'].includes(s)) return true;
+        if (['false', '0', 'no', 'n'].includes(s)) return false;
+        return undefined;
+      };
+
+      let updatedCount = 0;
+      let skippedCount = 0;
+      const errors = [];
+      const unmatchedPortals = new Set();
+
+      for (let i = 0; i < rows.length; i++) {
+        const row = rows[i];
+        const rawUsername = String(row.username || row.Username || '').trim().replace(/^@/, '');
+        if (!rawUsername) {
+          skippedCount++;
+          continue;
+        }
+
+        const targetUser = userByUsername.get(rawUsername.toLowerCase());
+        if (!targetUser) {
+          skippedCount++;
+          errors.push(`Row ${i + 2}: User "${rawUsername}" not found`);
+          continue;
+        }
+
+        const rawPortals = String(row.portals ?? row.Portals ?? '').trim();
+        const parsedIds = rawPortals
+          ? rawPortals
+              .split(',')
+              .map(s => s.trim())
+              .filter(Boolean)
+              .map(token => {
+                const matchedId = portalByNameOrId.get(token.toLowerCase());
+                if (!matchedId) unmatchedPortals.add(token);
+                return matchedId;
+              })
+              .filter(Boolean)
+          : [];
+
+        const existingIds = Array.isArray(permissions[targetUser.id]) ? permissions[targetUser.id].map(String) : [];
+        const finalPortalIds = mode === 'merge'
+          ? Array.from(new Set([...existingIds, ...parsedIds]))
+          : Array.from(new Set(parsedIds));
+
+        const hasCrushing = parseExcelBool(row.canAccessCrushing);
+        const hasTools = parseExcelBool(row.canAccessTools);
+        const hasCentralPortal = parseExcelBool(row.canAccessCentralPortal);
+        const hasUploadProduction = parseExcelBool(row.canUploadProduction);
+
+        const nextCrushing = hasCrushing !== undefined ? hasCrushing : Boolean(targetUser.canAccessCrushing);
+        const nextTools = hasTools !== undefined ? hasTools : Boolean(targetUser.canAccessTools);
+        const nextCentralPortal = hasCentralPortal !== undefined ? hasCentralPortal : Boolean(targetUser.canAccessCentralPortal);
+        const nextUploadProduction = hasUploadProduction !== undefined ? hasUploadProduction : Boolean(targetUser.canUploadProduction);
+
+        if (deps.db && deps.db.setUserPermissions) {
+          await deps.db.setUserPermissions(targetUser.id, finalPortalIds, nextCrushing).catch(() => {});
+        }
+        if (deps.db && deps.db.updateUser) {
+          await deps.db.updateUser(targetUser.id, {
+            canAccessCrushing: nextCrushing,
+            canAccessTools: nextTools,
+            canAccessCentralPortal: nextCentralPortal,
+            canUploadProduction: nextUploadProduction
+          }).catch(() => {});
+        }
+
+        permissions[targetUser.id] = finalPortalIds;
+        targetUser.canAccessCrushing = nextCrushing;
+        targetUser.canAccessTools = nextTools;
+        targetUser.canAccessCentralPortal = nextCentralPortal;
+        targetUser.canUploadProduction = nextUploadProduction;
+        targetUser.updatedAt = new Date().toISOString();
+        updatedCount++;
+      }
+
+      await writeJsonFileAtomic(PERMISSIONS_FILE, permissions);
+      await writeJsonFileAtomic(USERS_FILE, users);
+
+      await logSecurityEvent({
+        eventType: 'PERMISSIONS_BULK_XLSX_IMPORTED',
+        severity: 'INFO',
+        userId: req.user.id,
+        ip: req.ip,
+        userAgent: req.get('user-agent'),
+        result: 'SUCCESS',
+        details: {
+          mode,
+          updatedCount,
+          skippedCount,
+          unmatchedPortals: Array.from(unmatchedPortals)
+        }
+      });
+
+      return res.json({
+        success: true,
+        updatedCount,
+        skippedCount,
+        unmatchedPortals: Array.from(unmatchedPortals),
+        errors: errors.slice(0, 20)
+      });
+    } catch (err) {
+      return res.status(500).json({ error: err.message || 'Failed to import Excel permissions' });
+    }
+  });
 
   router.put('/users/:id/permissions', handleUpdatePermissions);
   router.post('/users/:id/permissions', handleUpdatePermissions);
