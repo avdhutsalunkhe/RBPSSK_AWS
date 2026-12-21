@@ -210,7 +210,7 @@ export function AdminPermissionsPage() {
                 Bulk Portal Assignment (Excel .xlsx)
               </h3>
               <p className="text-xs text-surface-500 mt-0.5">
-                Download the pre-filled sample Excel sheet, edit comma-separated portal names &amp; module flags for multiple users, and upload to update in bulk.
+                Download the pre-filled sample Excel sheet, enter <strong>T</strong> (allow) or <strong>F</strong> (deny) under each portal ID column &amp; module flag, and upload to update in bulk.
               </p>
             </div>
           </div>

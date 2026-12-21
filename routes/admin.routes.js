@@ -1062,36 +1062,41 @@ module.exports = function createAdminRoutes(deps) {
         readJsonFile(PERMISSIONS_FILE, {})
       ]);
 
-      const portalNameById = new Map(portals.map(p => [String(p.id), p.name]));
+      const portalIds = portals.map(p => String(p.id));
 
-      const rows = users.map(u => {
-        const assignedIds = Array.isArray(permissions[u.id]) ? permissions[u.id] : [];
-        const assignedNames = assignedIds
-          .map(id => portalNameById.get(String(id)))
-          .filter(Boolean)
-          .join(', ');
-
-        return {
+      const buildRow = (u) => {
+        const assignedSet = new Set(
+          (Array.isArray(permissions[u.id]) ? permissions[u.id] : []).map(String)
+        );
+        const row = {
           username: u.username,
-          displayName: u.displayName || u.username,
-          portals: assignedNames,
-          canAccessCrushing: u.canAccessCrushing === true ? 'TRUE' : 'FALSE',
-          canAccessTools: u.canAccessTools === true ? 'TRUE' : 'FALSE',
-          canAccessCentralPortal: u.canAccessCentralPortal === true ? 'TRUE' : 'FALSE',
-          canUploadProduction: u.canUploadProduction === true ? 'TRUE' : 'FALSE'
+          displayName: u.displayName || u.username
         };
-      });
+        portalIds.forEach(pid => {
+          row[pid] = assignedSet.has(pid) ? 'T' : 'F';
+        });
+        row.canAccessCrushing = u.canAccessCrushing === true ? 'T' : 'F';
+        row.canAccessTools = u.canAccessTools === true ? 'T' : 'F';
+        row.canAccessCentralPortal = u.canAccessCentralPortal === true ? 'T' : 'F';
+        row.canUploadProduction = u.canUploadProduction === true ? 'T' : 'F';
+        return row;
+      };
+
+      const rows = users.map(buildRow);
 
       if (rows.length === 0) {
-        rows.push({
+        const sampleRow = {
           username: '2661',
-          displayName: 'Sample Employee',
-          portals: portals.slice(0, 2).map(p => p.name).join(', '),
-          canAccessCrushing: 'FALSE',
-          canAccessTools: 'FALSE',
-          canAccessCentralPortal: 'FALSE',
-          canUploadProduction: 'FALSE'
+          displayName: 'Sample Employee'
+        };
+        portalIds.forEach((pid, idx) => {
+          sampleRow[pid] = idx === 0 ? 'T' : 'F';
         });
+        sampleRow.canAccessCrushing = 'F';
+        sampleRow.canAccessTools = 'F';
+        sampleRow.canAccessCentralPortal = 'F';
+        sampleRow.canUploadProduction = 'F';
+        rows.push(sampleRow);
       }
 
       const wb = XLSX.utils.book_new();
@@ -1099,7 +1104,7 @@ module.exports = function createAdminRoutes(deps) {
       ws['!cols'] = [
         { wch: 18 },
         { wch: 24 },
-        { wch: 48 },
+        ...portalIds.map(pid => ({ wch: Math.max(16, pid.length + 2) })),
         { wch: 18 },
         { wch: 16 },
         { wch: 22 },
@@ -1108,12 +1113,12 @@ module.exports = function createAdminRoutes(deps) {
       XLSX.utils.book_append_sheet(wb, ws, 'Permissions');
 
       const portalRefRows = portals.map(p => ({
+        portal_id: p.id,
         name: p.name,
-        category: p.category || '',
-        id: p.id
+        category: p.category || ''
       }));
       const refWs = XLSX.utils.json_to_sheet(portalRefRows);
-      refWs['!cols'] = [{ wch: 30 }, { wch: 22 }, { wch: 40 }];
+      refWs['!cols'] = [{ wch: 40 }, { wch: 30 }, { wch: 22 }];
       XLSX.utils.book_append_sheet(wb, refWs, 'Available_Portals');
 
       const buffer = XLSX.write(wb, { type: 'buffer', bookType: 'xlsx' });
@@ -1153,6 +1158,7 @@ module.exports = function createAdminRoutes(deps) {
       ]);
 
       const userByUsername = new Map(users.map(u => [String(u.username || '').trim().toLowerCase(), u]));
+      const portalByIdLower = new Map(portals.map(p => [String(p.id).trim().toLowerCase(), String(p.id)]));
       const portalByNameOrId = new Map();
       portals.forEach(p => {
         if (p.name) portalByNameOrId.set(String(p.name).trim().toLowerCase(), String(p.id));
@@ -1162,10 +1168,20 @@ module.exports = function createAdminRoutes(deps) {
       const parseExcelBool = (val) => {
         if (val === undefined || val === null || val === '') return undefined;
         const s = String(val).trim().toLowerCase();
-        if (['true', '1', 'yes', 'y'].includes(s)) return true;
-        if (['false', '0', 'no', 'n'].includes(s)) return false;
+        if (['t', 'true', '1', 'yes', 'y'].includes(s)) return true;
+        if (['f', 'false', '0', 'no', 'n'].includes(s)) return false;
         return undefined;
       };
+
+      const reservedCols = new Set([
+        'username',
+        'displayname',
+        'portals',
+        'canaccesscrushing',
+        'canaccesstools',
+        'canaccesscentralportal',
+        'canuploadproduction'
+      ]);
 
       let updatedCount = 0;
       let skippedCount = 0;
@@ -1187,19 +1203,31 @@ module.exports = function createAdminRoutes(deps) {
           continue;
         }
 
+        // Collect portal IDs from per-portal-ID columns (T/F) and optional legacy "portals" column
+        const parsedIds = [];
+        Object.keys(row).forEach(colKey => {
+          const normKey = String(colKey).trim().toLowerCase();
+          if (reservedCols.has(normKey)) return;
+          const matchedPortalId = portalByIdLower.get(normKey);
+          if (matchedPortalId) {
+            if (parseExcelBool(row[colKey]) === true) {
+              parsedIds.push(matchedPortalId);
+            }
+          }
+        });
+
         const rawPortals = String(row.portals ?? row.Portals ?? '').trim();
-        const parsedIds = rawPortals
-          ? rawPortals
-              .split(',')
-              .map(s => s.trim())
-              .filter(Boolean)
-              .map(token => {
-                const matchedId = portalByNameOrId.get(token.toLowerCase());
-                if (!matchedId) unmatchedPortals.add(token);
-                return matchedId;
-              })
-              .filter(Boolean)
-          : [];
+        if (rawPortals) {
+          rawPortals
+            .split(',')
+            .map(s => s.trim())
+            .filter(Boolean)
+            .forEach(token => {
+              const matchedId = portalByNameOrId.get(token.toLowerCase());
+              if (!matchedId) unmatchedPortals.add(token);
+              else parsedIds.push(matchedId);
+            });
+        }
 
         const existingIds = Array.isArray(permissions[targetUser.id]) ? permissions[targetUser.id].map(String) : [];
         const finalPortalIds = mode === 'merge'
