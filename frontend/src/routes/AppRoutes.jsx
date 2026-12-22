@@ -11,7 +11,7 @@ import { LandingPage } from '../pages/LandingPage';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { PersonalLinksPage } from '../pages/personal-links/PersonalLinksPage';
-// import { MyAttendancePage } from '../pages/attendance/MyAttendancePage';
+import { WorkplacePage } from '../pages/workplace/WorkplacePage';
 import { ToolsPage } from '../pages/tools/ToolsPage';
 import { ExtensionPage } from '../pages/ext/ExtensionPage';
 import { ForbiddenPage } from '../pages/errors/ForbiddenPage';
@@ -49,6 +49,7 @@ export function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/portals/:id" element={<PortalDetailPage />} />
           <Route path="/personal-links" element={<PersonalLinksPage />} />
+          <Route path="/workplace" element={<WorkplacePage />} />
           <Route element={<RequireToolsAccess />}>
             <Route path="/tools" element={<ToolsPage />} />
           </Route>

@@ -1,16 +1,17 @@
 import React from 'react';
-import { ExternalLink, KeyRound, Info } from 'lucide-react';
+import { ExternalLink, KeyRound, Info, Star, QrCode, Wrench } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { isSafeUrl } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 
-/**
- * Premium Image-Background Portal Card
- * Features full-bleed industrial background, multi-directional gradients,
- * category badge, dynamic subtitle with red accent line, independent Vault glass action,
- * and prominent #EC1744 Launch button.
- */
-export function PortalCard({ portal, onOpenCredentials }) {
+export function PortalCard({
+  portal,
+  onOpenCredentials,
+  isFavorite = false,
+  onToggleFavorite,
+  healthStatus,
+  onOpenQr,
+}) {
   const { showToast } = useToast();
 
   const handleLaunch = () => {
@@ -100,8 +101,43 @@ export function PortalCard({ portal, onOpenCredentials }) {
         <div className="absolute bottom-0 left-0 right-0 h-3/4 bg-gradient-to-tr from-black/85 via-black/40 to-transparent" />
       </div>
 
-      {/* 2. Top-Right: Category Badge (No top-left icon per design specs) */}
-      <div className="relative z-10 flex items-start justify-end w-full">
+      {/* 2. Top Row: Health / Maintenance / Pin on Left, Category Badge on Right */}
+      <div className="relative z-10 flex items-start justify-between gap-2 w-full">
+        <div className="flex flex-wrap items-center gap-1.5">
+          {portal.maintenanceMode ? (
+            <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[0.7rem] font-bold bg-amber-500/90 text-white shadow-sm">
+              <Wrench className="w-3 h-3" /> Maintenance
+            </span>
+          ) : healthStatus?.status ? (
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[0.7rem] font-semibold bg-black/45 backdrop-blur-md text-white border border-white/20">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  healthStatus.status === 'online'
+                    ? 'bg-emerald-400'
+                    : healthStatus.status === 'offline'
+                    ? 'bg-rose-400'
+                    : 'bg-slate-400'
+                }`}
+              />
+              {healthStatus.status === 'online' ? 'Online' : healthStatus.status === 'offline' ? 'Offline' : 'Checked'}
+            </span>
+          ) : null}
+
+          {onToggleFavorite && (
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                onToggleFavorite(portal.id);
+              }}
+              className="p-1.5 rounded-full bg-black/45 hover:bg-black/65 backdrop-blur-md border border-white/20 text-white transition-colors"
+              title={isFavorite ? 'Unpin from Favorites' : 'Pin to Favorites'}
+            >
+              <Star className={`w-3.5 h-3.5 ${isFavorite ? 'fill-amber-400 text-amber-400' : 'text-white/80'}`} />
+            </button>
+          )}
+        </div>
+
         <span className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-xs sm:text-sm font-medium tracking-wide text-white/95 bg-black/45 hover:bg-black/60 backdrop-blur-md border border-white/20 shadow-sm transition-colors duration-200">
           <span>{portal.category || 'General'}</span>
           <span className="text-white/70 font-semibold select-none">›</span>
@@ -150,6 +186,20 @@ export function PortalCard({ portal, onOpenCredentials }) {
             >
               <Info className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
             </Link>
+
+            {onOpenQr && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenQr(portal);
+                }}
+                className="p-2 sm:p-2.5 rounded-full text-white/80 hover:text-white bg-black/35 hover:bg-black/60 backdrop-blur-md border border-white/20 transition-all duration-200 hover:scale-105"
+                title="Show Portal QR Code"
+              >
+                <QrCode className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
+              </button>
+            )}
           </div>
 
           {/* Bottom Right – Launch Button */}

@@ -24,6 +24,48 @@
   svg {
     flex-shrink: 0;
   }
+
+  /* Clean Dark Mode Support */
+  html.dark body {
+    background-color: #0b1120;
+    color: #e2e8f0;
+  }
+
+  html.dark .bg-white,
+  html.dark .bg-white\/95 {
+    background-color: #111827 !important;
+    color: #f1f5f9;
+  }
+
+  html.dark .bg-surface-50,
+  html.dark .bg-surface-50\/75,
+  html.dark .bg-surface-50\/60,
+  html.dark .bg-surface-50\/50,
+  html.dark .bg-surface-100,
+  html.dark .bg-surface-100\/70 {
+    background-color: #1e293b !important;
+  }
+
+  html.dark .border-surface-200,
+  html.dark .border-surface-200\/80,
+  html.dark .border-surface-100 {
+    border-color: #334155 !important;
+  }
+
+  html.dark .text-surface-900,
+  html.dark .text-surface-800 {
+    color: #f8fafc !important;
+  }
+
+  html.dark .text-surface-700,
+  html.dark .text-surface-600 {
+    color: #cbd5e1 !important;
+  }
+
+  html.dark .text-surface-500,
+  html.dark .text-surface-400 {
+    color: #94a3b8 !important;
+  }
 }
 
 @layer utilities {

@@ -1,34 +1,80 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutGrid, Sparkles, FolderSearch } from 'lucide-react';
+import { LayoutGrid, Sparkles, FolderSearch, Lock, Cake } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { useToast } from '../../context/ToastContext';
 import { PortalCard } from '../../components/portals/PortalCard';
 import { CredentialModal } from '../../components/vault/CredentialModal';
 import { SearchInput } from '../../components/common/SearchInput';
+import { Modal } from '../../components/common/Modal';
+import { Button } from '../../components/common/Button';
 import { api } from '../../services/api';
 
 export function DashboardPage() {
   const { user } = useAuth();
+  const { showToast } = useToast();
   const navigate = useNavigate();
 
   const [portals, setPortals] = useState([]);
+  const [lockedPortals, setLockedPortals] = useState([]);
+  const [favoriteIds, setFavoriteIds] = useState([]);
+  const [healthStatuses, setHealthStatuses] = useState({});
+  const [celebrations, setCelebrations] = useState({ birthdays: [], anniversaries: [] });
+  const [qrPortal, setQrPortal] = useState(null);
+  const [requestPortal, setRequestPortal] = useState(null);
+  const [requestReason, setRequestReason] = useState('');
+  const [requesting, setRequesting] = useState(false);
   const [loading, setLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [activePortalForVault, setActivePortalForVault] = useState(null);
 
-  // Load user's authorized portals from server
+  // Load user's authorized portals, preferences, health status, and celebrations
   useEffect(() => {
     setLoading(true);
-    api
-      .get('/api/portals')
-      .catch(() => ({ portals: [] }))
-      .then((portalRes) => {
+    Promise.all([
+      api.get('/api/portals').catch(() => ({ portals: [], lockedPortals: [] })),
+      api.get('/api/preferences').catch(() => ({ favoritePortalIds: [] })),
+      api.get('/api/portals/health-status').catch(() => ({ statuses: {} })),
+      api.get('/api/workplace/celebrations').catch(() => ({ birthdays: [], anniversaries: [] }))
+    ])
+      .then(([portalRes, prefsRes, healthRes, celebRes]) => {
         const portalList = Array.isArray(portalRes) ? portalRes : (portalRes?.portals || []);
         setPortals(portalList);
+        setLockedPortals(Array.isArray(portalRes?.lockedPortals) ? portalRes.lockedPortals : []);
+        setFavoriteIds(Array.isArray(prefsRes?.favoritePortalIds) ? prefsRes.favoritePortalIds : []);
+        setHealthStatuses(healthRes?.statuses || {});
+        setCelebrations(celebRes || { birthdays: [], anniversaries: [] });
       })
       .finally(() => setLoading(false));
   }, []);
+
+  const handleToggleFavorite = async (portalId) => {
+    const next = favoriteIds.includes(portalId)
+      ? favoriteIds.filter((id) => id !== portalId)
+      : [...favoriteIds, portalId];
+    setFavoriteIds(next);
+    await api.put('/api/preferences', { favoritePortalIds: next }).catch(() => {});
+  };
+
+  const handleSubmitAccessRequest = async (e) => {
+    e.preventDefault();
+    if (!requestPortal) return;
+    setRequesting(true);
+    try {
+      await api.post('/api/workplace/access-requests', {
+        portalId: requestPortal.id,
+        reason: requestReason
+      });
+      showToast(`Access request submitted for ${requestPortal.name}`, 'success');
+      setRequestPortal(null);
+      setRequestReason('');
+    } catch (err) {
+      showToast(err.message || 'Failed to submit access request', 'error');
+    } finally {
+      setRequesting(false);
+    }
+  };
 
   // Compute unique categories
   const categories = useMemo(() => {
@@ -36,23 +82,27 @@ export function DashboardPage() {
     portals.forEach((p) => {
       if (p.category) set.add(p.category);
     });
-    return ['ALL', ...Array.from(set)];
+    return ['ALL', 'FAVORITES', ...Array.from(set)];
   }, [portals]);
 
-  // Filter portals by category and search text
+  // Filter portals by category and search text, with favorites pinned first
   const filteredPortals = useMemo(() => {
     const q = searchQuery.toLowerCase().trim();
-    return portals.filter((p) => {
-      const matchCat = selectedCategory === 'ALL' || p.category === selectedCategory;
-      if (!matchCat) return false;
-      if (!q) return true;
-      return (
-        p.name?.toLowerCase().includes(q) ||
-        p.description?.toLowerCase().includes(q) ||
-        p.category?.toLowerCase().includes(q)
-      );
-    });
-  }, [portals, selectedCategory, searchQuery]);
+    return portals
+      .filter((p) => {
+        const matchCat =
+          selectedCategory === 'ALL' ||
+          (selectedCategory === 'FAVORITES' ? favoriteIds.includes(p.id) : p.category === selectedCategory);
+        if (!matchCat) return false;
+        if (!q) return true;
+        return (
+          p.name?.toLowerCase().includes(q) ||
+          p.description?.toLowerCase().includes(q) ||
+          p.category?.toLowerCase().includes(q)
+        );
+      })
+      .sort((a, b) => (favoriteIds.includes(a.id) ? 0 : 1) - (favoriteIds.includes(b.id) ? 0 : 1));
+  }, [portals, selectedCategory, searchQuery, favoriteIds]);
 
   return (
     <div className="space-y-6">
@@ -162,8 +212,65 @@ export function DashboardPage() {
               key={portal.id}
               portal={portal}
               onOpenCredentials={setActivePortalForVault}
+              isFavorite={favoriteIds.includes(portal.id)}
+              onToggleFavorite={handleToggleFavorite}
+              healthStatus={healthStatuses[portal.id]}
+              onOpenQr={setQrPortal}
             />
           ))}
+        </div>
+      )}
+
+      {/* Celebrations Widget (Birthdays & Work Anniversaries) */}
+      {(celebrations.birthdays?.length > 0 || celebrations.anniversaries?.length > 0) && (
+        <div className="bg-white rounded-3xl p-5 border border-surface-200/80 shadow-card flex flex-wrap items-center gap-4">
+          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center shrink-0">
+            <Cake className="w-5 h-5" />
+          </div>
+          <div className="text-xs space-y-0.5">
+            <p className="font-bold text-surface-900">Today&apos;s Celebrations</p>
+            {celebrations.birthdays?.length > 0 && (
+              <p className="text-surface-600">
+                Happy Birthday: <span className="font-semibold">{celebrations.birthdays.map((b) => b.displayName).join(', ')}</span>
+              </p>
+            )}
+            {celebrations.anniversaries?.length > 0 && (
+              <p className="text-surface-600">
+                Work Anniversary: <span className="font-semibold">{celebrations.anniversaries.map((a) => a.displayName).join(', ')}</span>
+              </p>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Locked Portals — Self-Service Access Request */}
+      {lockedPortals.length > 0 && (
+        <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
+          <div>
+            <h3 className="text-sm font-bold text-surface-900 flex items-center gap-2">
+              <Lock className="w-4 h-4 text-surface-400" /> Other Enterprise Portals (Request Access)
+            </h3>
+            <p className="text-xs text-surface-500 mt-0.5">
+              Need access to another system? Submit a quick request for Admin approval.
+            </p>
+          </div>
+          <div className="auto-grid-cards gap-3">
+            {lockedPortals.map((lp) => (
+              <div key={lp.id} className="p-4 rounded-2xl border border-surface-200 bg-surface-50/60 flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-surface-900 truncate">{lp.name}</p>
+                  <p className="text-[0.6875rem] text-surface-500 truncate">{lp.category || 'Enterprise'}</p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setRequestPortal(lp)}
+                  className="px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold shrink-0"
+                >
+                  Request
+                </button>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 
@@ -173,6 +280,56 @@ export function DashboardPage() {
         isOpen={!!activePortalForVault}
         onClose={() => setActivePortalForVault(null)}
       />
+
+      {/* Portal QR Code Modal */}
+      <Modal
+        isOpen={!!qrPortal}
+        onClose={() => setQrPortal(null)}
+        title={qrPortal ? `${qrPortal.name} — QR Code` : 'QR Code'}
+        subtitle="Scan with mobile camera to open this portal"
+      >
+        {qrPortal && (
+          <div className="flex flex-col items-center gap-4 py-2">
+            <img
+              src={`https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrPortal.targetUrl || qrPortal.url || 'https://rbpssk.in')}`}
+              alt="Portal QR Code"
+              className="w-52 h-52 rounded-xl border border-surface-200 p-2 bg-white"
+            />
+            <p className="text-xs text-surface-500 break-all text-center">
+              {qrPortal.targetUrl || qrPortal.url}
+            </p>
+          </div>
+        )}
+      </Modal>
+
+      {/* Request Access Modal */}
+      <Modal
+        isOpen={!!requestPortal}
+        onClose={() => setRequestPortal(null)}
+        title={requestPortal ? `Request Access: ${requestPortal.name}` : 'Request Access'}
+      >
+        <form onSubmit={handleSubmitAccessRequest} className="space-y-4">
+          <div>
+            <label className="block text-xs font-bold text-surface-700 mb-1">Reason for Access</label>
+            <textarea
+              rows={3}
+              required
+              value={requestReason}
+              onChange={(e) => setRequestReason(e.target.value)}
+              placeholder="Explain why you need access to this portal..."
+              className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs focus:outline-none focus:border-brand-500"
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" size="sm" onClick={() => setRequestPortal(null)}>
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" loading={requesting}>
+              Submit Request
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

@@ -10,6 +10,8 @@ const createEmailTemplateRoutes = require('./emailTemplate.routes');
 // const createAttendanceRoutes = require('./attendance.routes');
 const createAnnouncementRoutes = require('./announcement.routes');
 const createToolsRoutes = require('./tools.routes');
+const createFeaturesRoutes = require('./features.routes');
+const createWorkplaceRoutes = require('./workplace.routes');
 
 /**
  * Main Centralized API Router Aggregator
@@ -53,6 +55,12 @@ module.exports = function createApiRouter(deps) {
 
   // Enterprise Tools Gateway (http://192.168.1.91:8051/)
   router.use('/tools', createToolsRoutes(deps));
+
+  // Extended Enterprise Features (Preferences, Health, Notifications, SSO, Bulk Users, System Health)
+  router.use('/', createFeaturesRoutes(deps));
+
+  // Workplace Operations Hub (Tickets, Circulars, Directory, Assets, Holidays, Meetings, Vehicles)
+  router.use('/workplace', createWorkplaceRoutes(deps));
 
   // Chrome Browser Extension Autofill
   router.use('/extension', createExtensionRoutes(deps));

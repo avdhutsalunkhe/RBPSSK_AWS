@@ -3,6 +3,7 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutGrid,
   BookmarkCheck,
+  Briefcase,
   Wrench,
   ShieldCheck,
   Lock,
@@ -86,6 +87,16 @@ export function AppSidebar({ isOpen, onClose }) {
                   <BookmarkCheck className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
                   <span>Personal Links</span>
                 </div>
+              </NavLink>
+
+              <NavLink to="/workplace" onClick={onClose} className={navItemClass}>
+                <div className="flex items-center gap-3">
+                  <Briefcase className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
+                  <span>Workplace Hub</span>
+                </div>
+                <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                  All-in-One
+                </span>
               </NavLink>
 
               {hasToolsAccess && (

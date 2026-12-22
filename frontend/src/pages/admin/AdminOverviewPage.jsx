@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { Users, LayoutGrid, ShieldCheck, Database, KeyRound, AlertTriangle, Megaphone, Save, Sparkles, RefreshCw } from 'lucide-react';
+import { Users, LayoutGrid, ShieldCheck, Database, KeyRound, AlertTriangle, Megaphone, Save, Sparkles, RefreshCw, Cpu, HardDrive, Globe, LogOut, BellRing } from 'lucide-react';
 import { StatCard } from '../../components/common/StatCard';
 import { Button } from '../../components/common/Button';
 import { api } from '../../services/api';
@@ -9,6 +9,12 @@ export function AdminOverviewPage() {
   const { showToast } = useToast();
   const [stats, setStats] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sysHealth, setSysHealth] = useState(null);
+  const [analytics, setAnalytics] = useState(null);
+  const [sslDomains, setSslDomains] = useState([]);
+  const [alertCfg, setAlertCfg] = useState({ webhookUrl: '', telegramBotToken: '', telegramChatId: '', notifyOnNewDeviceLogin: true });
+  const [savingAlerts, setSavingAlerts] = useState(false);
+  const [forcingLogout, setForcingLogout] = useState(false);
 
   // Announcement State
   const [announcementEnabled, setAnnouncementEnabled] = useState(true);
@@ -24,6 +30,11 @@ export function AdminOverviewPage() {
       .then((data) => setStats(data))
       .catch(() => setStats(null))
       .finally(() => setLoading(false));
+
+    api.get('/api/admin/system/health').then(setSysHealth).catch(() => {});
+    api.get('/api/admin/analytics/summary').then(setAnalytics).catch(() => {});
+    api.get('/api/admin/ssl-domains').then((d) => setSslDomains(d?.domains || [])).catch(() => {});
+    api.get('/api/admin/alerts/config').then((c) => c && setAlertCfg((prev) => ({ ...prev, ...c }))).catch(() => {});
 
     // Load active announcement
     api
@@ -287,6 +298,163 @@ export function AdminOverviewPage() {
             </Button>
           </div>
         </form>
+      </div>
+
+      {/* Live Server Health, Analytics & Security Controls */}
+      <div className="auto-grid-portals gap-6">
+        {/* Live Server Health + Backup Status */}
+        <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
+          <div className="flex items-center justify-between border-b border-surface-100 pb-3">
+            <h3 className="text-sm font-bold text-surface-900 flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-brand-600" /> Live Server &amp; Backup Health
+            </h3>
+            <span className={`text-[0.65rem] font-bold px-2 py-0.5 rounded-full ${sysHealth?.dbStatus === 'connected' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>
+              DB: {sysHealth?.dbStatus || 'checking'}
+            </span>
+          </div>
+          {sysHealth ? (
+            <div className="grid grid-cols-2 gap-3 text-xs">
+              <div className="p-3 rounded-xl bg-surface-50 border border-surface-200">
+                <p className="text-surface-400 font-semibold">RAM Usage</p>
+                <p className="font-bold text-surface-900 mt-0.5">{sysHealth.memoryUsedMB} / {sysHealth.memoryTotalMB} MB ({sysHealth.memoryPercent}%)</p>
+              </div>
+              <div className="p-3 rounded-xl bg-surface-50 border border-surface-200">
+                <p className="text-surface-400 font-semibold">CPU Load</p>
+                <p className="font-bold text-surface-900 mt-0.5">{sysHealth.cpuLoadAvg} ({sysHealth.cpuCount} cores)</p>
+              </div>
+              <div className="p-3 rounded-xl bg-surface-50 border border-surface-200">
+                <p className="text-surface-400 font-semibold">Disk (/)</p>
+                <p className="font-bold text-surface-900 mt-0.5">{sysHealth.diskUsage}</p>
+              </div>
+              <div className="p-3 rounded-xl bg-surface-50 border border-surface-200">
+                <p className="text-surface-400 font-semibold">Last Backup</p>
+                <p className="font-bold text-surface-900 mt-0.5">{sysHealth.lastBackup ? new Date(sysHealth.lastBackup).toLocaleDateString() : 'Not yet'}</p>
+              </div>
+            </div>
+          ) : (
+            <p className="text-xs text-surface-400">Loading server metrics...</p>
+          )}
+        </div>
+
+        {/* 7-Day Login Analytics */}
+        <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
+          <div className="flex items-center justify-between border-b border-surface-100 pb-3">
+            <h3 className="text-sm font-bold text-surface-900 flex items-center gap-2">
+              <HardDrive className="w-4 h-4 text-indigo-600" /> 7-Day Login Analytics
+            </h3>
+            {analytics && (
+              <span className="text-[0.6875rem] font-semibold text-surface-500">
+                {analytics.activeUsers}/{analytics.totalUsers} active users
+              </span>
+            )}
+          </div>
+          <div className="space-y-2">
+            {(analytics?.dailyStats || []).map((d) => (
+              <div key={d.date} className="flex items-center gap-3 text-xs">
+                <span className="w-20 font-mono text-surface-500 shrink-0">{d.date.slice(5)}</span>
+                <div className="flex-1 h-2.5 bg-surface-100 rounded-full overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-500 rounded-full"
+                    style={{ width: `${Math.min(100, (d.logins || 0) * 12)}%` }}
+                  />
+                </div>
+                <span className="w-16 text-right font-semibold text-surface-700">{d.logins} ok / {d.failures} fail</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      {/* SSL & Domain Monitor + Alerts + Force Logout All */}
+      <div className="auto-grid-portals gap-6">
+        <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-3">
+          <h3 className="text-sm font-bold text-surface-900 flex items-center gap-2">
+            <Globe className="w-4 h-4 text-emerald-600" /> Domain &amp; SSL Expiry Monitor
+          </h3>
+          <div className="space-y-2">
+            {sslDomains.map((d) => (
+              <div key={d.id} className="p-3 rounded-xl bg-surface-50 border border-surface-200 flex items-center justify-between gap-2 text-xs">
+                <div className="min-w-0">
+                  <p className="font-bold text-surface-900 truncate">{d.domain}</p>
+                  <p className="text-surface-500 truncate">{d.notes}</p>
+                </div>
+                <span className="font-mono text-[0.7rem] px-2 py-0.5 rounded bg-emerald-100 text-emerald-800 shrink-0">
+                  SSL: {d.sslExpiry}
+                </span>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
+          <h3 className="text-sm font-bold text-surface-900 flex items-center gap-2">
+            <BellRing className="w-4 h-4 text-amber-600" /> Telegram / Webhook Alerts &amp; Emergency Controls
+          </h3>
+          <div className="space-y-2.5 text-xs">
+            <input
+              type="text"
+              value={alertCfg.webhookUrl || ''}
+              onChange={(e) => setAlertCfg((p) => ({ ...p, webhookUrl: e.target.value }))}
+              placeholder="Slack / Teams / Discord Webhook URL"
+              className="w-full px-3 py-2 rounded-xl border border-surface-200 focus:outline-none focus:border-brand-500"
+            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <input
+                type="text"
+                value={alertCfg.telegramBotToken || ''}
+                onChange={(e) => setAlertCfg((p) => ({ ...p, telegramBotToken: e.target.value }))}
+                placeholder="Telegram Bot Token"
+                className="px-3 py-2 rounded-xl border border-surface-200 focus:outline-none focus:border-brand-500"
+              />
+              <input
+                type="text"
+                value={alertCfg.telegramChatId || ''}
+                onChange={(e) => setAlertCfg((p) => ({ ...p, telegramChatId: e.target.value }))}
+                placeholder="Telegram Chat ID"
+                className="px-3 py-2 rounded-xl border border-surface-200 focus:outline-none focus:border-brand-500"
+              />
+            </div>
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <Button
+                type="button"
+                size="sm"
+                loading={savingAlerts}
+                onClick={async () => {
+                  setSavingAlerts(true);
+                  try {
+                    await api.put('/api/admin/alerts/config', alertCfg);
+                    showToast('Alert settings saved!', 'success');
+                  } catch {
+                    showToast('Failed to save alert settings', 'error');
+                  } finally {
+                    setSavingAlerts(false);
+                  }
+                }}
+              >
+                Save Alert Config
+              </Button>
+              <button
+                type="button"
+                disabled={forcingLogout}
+                onClick={async () => {
+                  if (!window.confirm('Force logout ALL active user sessions immediately?')) return;
+                  setForcingLogout(true);
+                  try {
+                    const r = await api.post('/api/admin/security/force-logout-all', {});
+                    showToast(`Cleared ${r.clearedSessions} active sessions`, 'success');
+                  } catch {
+                    showToast('Failed to force logout all', 'error');
+                  } finally {
+                    setForcingLogout(false);
+                  }
+                }}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-bold text-xs"
+              >
+                <LogOut className="w-3.5 h-3.5" /> Force Logout All Users
+              </button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   );

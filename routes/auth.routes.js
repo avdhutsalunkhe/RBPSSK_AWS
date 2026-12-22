@@ -172,6 +172,33 @@ module.exports = function createAuthRoutes(deps) {
 
     await updateSession(session.id, { mfaVerified: true, reauthAt: Date.now() });
 
+    // Detect new IP / device login and record notification
+    try {
+      const devicesFile = require('path').join(__dirname, '..', 'data', 'known_devices.json');
+      const devices = await readJsonFile(devicesFile, {});
+      const sig = `${req.ip}|${String(req.get('user-agent') || '').slice(0, 60)}`;
+      const known = Array.isArray(devices[user.id]) ? devices[user.id] : [];
+      if (!known.includes(sig)) {
+        known.push(sig);
+        devices[user.id] = known.slice(-10);
+        await writeJsonFileAtomic(devicesFile, devices);
+        if (known.length > 1) {
+          const notifsFile = require('path').join(__dirname, '..', 'data', 'notifications.json');
+          const notifs = await readJsonFile(notifsFile, []);
+          notifs.unshift({
+            id: `notif-${Date.now()}`,
+            userId: user.id,
+            title: 'New Device Login Detected',
+            message: `Signed in from IP ${req.ip}`,
+            type: 'warning',
+            readBy: [],
+            createdAt: new Date().toISOString()
+          });
+          await writeJsonFileAtomic(notifsFile, notifs.slice(0, 200));
+        }
+      }
+    } catch {}
+
     await logSecurityEvent({
       eventType: 'AUTH_LOGIN_SUCCESS',
       severity: 'INFO',
@@ -896,6 +923,38 @@ module.exports = function createAuthRoutes(deps) {
       res.json({ success: true, message: 'Session revoked' });
     } catch (err) {
       res.status(500).json({ error: 'Failed to revoke session' });
+    }
+  });
+
+  // --- Generate 8 One-Time 2FA Recovery Codes ---
+  router.post('/mfa/recovery-codes', requireAuth, async (req, res) => {
+    try {
+      const plainCodes = Array.from({ length: 8 }, () =>
+        require('crypto').randomBytes(4).toString('hex').toUpperCase()
+      );
+      const hashedCodes = await Promise.all(
+        plainCodes.map((c) => argon2.hash(c, ARGON2_OPTIONS))
+      );
+
+      const users = await readJsonFile(USERS_FILE, []);
+      const target = users.find((u) => u.id === req.user.id);
+      if (target) {
+        target.recoveryCodesHashed = hashedCodes;
+        target.updatedAt = new Date().toISOString();
+        await writeJsonFileAtomic(USERS_FILE, users);
+      }
+
+      await logSecurityEvent({
+        eventType: 'MFA_RECOVERY_CODES_GENERATED',
+        severity: 'INFO',
+        userId: req.user.id,
+        ip: req.ip,
+        result: 'SUCCESS'
+      }).catch(() => {});
+
+      res.json({ success: true, codes: plainCodes });
+    } catch (err) {
+      res.status(500).json({ error: 'Failed to generate recovery codes' });
     }
   });
 

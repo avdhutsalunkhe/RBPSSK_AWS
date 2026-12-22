@@ -25,17 +25,31 @@ module.exports = function createPortalsRoutes(deps) {
     try { fs.mkdirSync(BANNERS_DIR, { recursive: true }); } catch (e) {}
   }
 
-  // --- List Authorized Portals ---
+  // --- List Authorized Portals (respects time-bound expiries) ---
   router.get('/', requireAuth, async (req, res) => {
     const allPortals = await readJsonFile(PORTALS_FILE, []);
     const permissions = await readJsonFile(PERMISSIONS_FILE, {});
-    const userAllowedPortalIds = permissions[req.user.id] || [];
+    const expiries = await readJsonFile(path.join(__dirname, '..', 'data', 'permission_expiries.json'), {});
+    const userExpiries = expiries[req.user.id] || {};
+    const now = Date.now();
 
+    const userAllowedPortalIds = (permissions[req.user.id] || []).filter((pid) => {
+      const exp = userExpiries[pid];
+      return !exp || new Date(exp).getTime() > now;
+    });
+
+    const isPrivileged = req.user.role === 'admin' || req.user.role === 'superadmin';
     const authorizedPortals = allPortals
-      .filter(p => p.isActive && (req.user.role === 'admin' || req.user.role === 'superadmin' || userAllowedPortalIds.includes(p.id)))
+      .filter((p) => p.isActive && (isPrivileged || userAllowedPortalIds.includes(p.id)))
       .sort((a, b) => (a.displayOrder || 999) - (b.displayOrder || 999));
 
-    res.json({ portals: authorizedPortals });
+    const lockedPortals = isPrivileged
+      ? []
+      : allPortals
+          .filter((p) => p.isActive && !userAllowedPortalIds.includes(p.id))
+          .map((p) => ({ id: p.id, name: p.name, category: p.category, subtitle: p.subtitle || '' }));
+
+    res.json({ portals: authorizedPortals, lockedPortals });
   });
 
   // --- Controlled Icon Serving ---

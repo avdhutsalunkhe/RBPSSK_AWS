@@ -1,0 +1,459 @@
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
+const { v4: uuidv4 } = require('uuid');
+
+/**
+ * Workplace & Operations Router
+ * Covers: Self-Service Access Requests, IT Helpdesk Tickets, Official Circulars,
+ * Forms & SOPs, Employee Directory, Birthdays/Anniversaries, IT Assets,
+ * Holiday & Shift Calendar, Meeting Room Bookings, Vehicle Requests, and Suggestion Box.
+ */
+module.exports = function createWorkplaceRoutes(deps) {
+  const router = express.Router();
+  const {
+    readJsonFile,
+    writeJsonFileAtomic,
+    USERS_FILE,
+    PORTALS_FILE,
+    PERMISSIONS_FILE,
+    requireAuth,
+    requireAdmin,
+    requireSuperAdmin,
+    logSecurityEvent,
+    db
+  } = deps;
+
+  const DATA_DIR = path.join(__dirname, '..', 'data');
+  const DOCS_DIR = path.join(__dirname, '..', 'uploads', 'workplace-docs');
+  if (!fs.existsSync(DOCS_DIR)) {
+    try { fs.mkdirSync(DOCS_DIR, { recursive: true }); } catch (e) {}
+  }
+
+  const FILES = {
+    accessRequests: path.join(DATA_DIR, 'wp_access_requests.json'),
+    tickets: path.join(DATA_DIR, 'wp_tickets.json'),
+    circulars: path.join(DATA_DIR, 'wp_circulars.json'),
+    forms: path.join(DATA_DIR, 'wp_forms.json'),
+    assets: path.join(DATA_DIR, 'wp_assets.json'),
+    holidays: path.join(DATA_DIR, 'wp_holidays.json'),
+    meetings: path.join(DATA_DIR, 'wp_meetings.json'),
+    vehicles: path.join(DATA_DIR, 'wp_vehicles.json'),
+    suggestions: path.join(DATA_DIR, 'wp_suggestions.json'),
+    expiries: path.join(DATA_DIR, 'permission_expiries.json')
+  };
+
+  const docUpload = multer({
+    storage: multer.diskStorage({
+      destination: (_req, _file, cb) => cb(null, DOCS_DIR),
+      filename: (_req, file, cb) => {
+        const ext = path.extname(file.originalname || '.pdf').toLowerCase();
+        cb(null, `doc-${uuidv4().slice(0, 8)}${ext}`);
+      }
+    }),
+    limits: { fileSize: 15 * 1024 * 1024 }
+  });
+
+  // ==========================================
+  // 1. SELF-SERVICE PORTAL ACCESS REQUESTS + TIME-BOUND EXPIRY
+  // ==========================================
+  router.get('/access-requests', requireAuth, async (req, res) => {
+    const list = await readJsonFile(FILES.accessRequests, []);
+    const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const filtered = isAdminUser ? list : list.filter((r) => r.userId === req.user.id);
+    res.json({ requests: filtered });
+  });
+
+  router.post('/access-requests', requireAuth, async (req, res) => {
+    const { portalId, reason, durationDays } = req.body || {};
+    if (!portalId) return res.status(400).json({ error: 'portalId is required' });
+
+    const portals = await readJsonFile(PORTALS_FILE, []);
+    const portal = portals.find((p) => p.id === portalId);
+    if (!portal) return res.status(404).json({ error: 'Portal not found' });
+
+    const list = await readJsonFile(FILES.accessRequests, []);
+    const item = {
+      id: `req-${uuidv4().slice(0, 8)}`,
+      userId: req.user.id,
+      username: req.user.username,
+      displayName: req.user.displayName || req.user.username,
+      department: req.user.department || 'General',
+      portalId,
+      portalName: portal.name,
+      reason: String(reason || '').trim() || 'Operational requirement',
+      durationDays: durationDays ? Number(durationDays) : null,
+      status: 'PENDING',
+      createdAt: new Date().toISOString()
+    };
+    list.unshift(item);
+    await writeJsonFileAtomic(FILES.accessRequests, list);
+    res.status(201).json({ success: true, request: item });
+  });
+
+  router.post('/access-requests/:id/decide', requireAdmin, async (req, res) => {
+    const { decision, durationDays } = req.body || {};
+    const status = decision === 'APPROVED' ? 'APPROVED' : 'REJECTED';
+    const list = await readJsonFile(FILES.accessRequests, []);
+    const target = list.find((r) => r.id === req.params.id);
+    if (!target) return res.status(404).json({ error: 'Request not found' });
+
+    target.status = status;
+    target.reviewedBy = req.user.username;
+    target.reviewedAt = new Date().toISOString();
+    await writeJsonFileAtomic(FILES.accessRequests, list);
+
+    if (status === 'APPROVED') {
+      const permissions = await readJsonFile(PERMISSIONS_FILE, {});
+      const current = Array.isArray(permissions[target.userId]) ? permissions[target.userId] : [];
+      if (!current.includes(target.portalId)) current.push(target.portalId);
+      permissions[target.userId] = current;
+      await writeJsonFileAtomic(PERMISSIONS_FILE, permissions);
+      if (db?.setUserPermissions) {
+        await db.setUserPermissions(target.userId, current, undefined).catch(() => {});
+      }
+
+      const days = Number(durationDays || target.durationDays || 0);
+      if (days > 0) {
+        const expiries = await readJsonFile(FILES.expiries, {});
+        if (!expiries[target.userId]) expiries[target.userId] = {};
+        expiries[target.userId][target.portalId] = new Date(Date.now() + days * 86400000).toISOString();
+        await writeJsonFileAtomic(FILES.expiries, expiries);
+      }
+    }
+
+    await logSecurityEvent({
+      eventType: `ACCESS_REQUEST_${status}`,
+      severity: 'INFO',
+      userId: req.user.id,
+      targetUserId: target.userId,
+      result: 'SUCCESS',
+      details: { portalId: target.portalId }
+    });
+
+    res.json({ success: true, request: target });
+  });
+
+  // ==========================================
+  // 2. IT HELPDESK TICKETS
+  // ==========================================
+  router.get('/tickets', requireAuth, async (req, res) => {
+    const list = await readJsonFile(FILES.tickets, []);
+    const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
+    res.json({ tickets: isAdminUser ? list : list.filter((t) => t.userId === req.user.id) });
+  });
+
+  router.post('/tickets', requireAuth, async (req, res) => {
+    const { subject, category = 'Portal Access', priority = 'Medium', description = '' } = req.body || {};
+    if (!subject) return res.status(400).json({ error: 'Subject is required' });
+    const list = await readJsonFile(FILES.tickets, []);
+    const ticket = {
+      id: `TKT-${String(list.length + 101)}`,
+      userId: req.user.id,
+      username: req.user.username,
+      displayName: req.user.displayName || req.user.username,
+      department: req.user.department || 'General',
+      subject: String(subject).trim(),
+      category,
+      priority,
+      description: String(description).trim(),
+      status: 'OPEN',
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString()
+    };
+    list.unshift(ticket);
+    await writeJsonFileAtomic(FILES.tickets, list);
+    res.status(201).json({ success: true, ticket });
+  });
+
+  router.patch('/tickets/:id', requireAdmin, async (req, res) => {
+    const { status, resolutionNote } = req.body || {};
+    const list = await readJsonFile(FILES.tickets, []);
+    const ticket = list.find((t) => t.id === req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+    if (status) ticket.status = status;
+    if (resolutionNote !== undefined) ticket.resolutionNote = String(resolutionNote).trim();
+    ticket.updatedAt = new Date().toISOString();
+    await writeJsonFileAtomic(FILES.tickets, list);
+    res.json({ success: true, ticket });
+  });
+
+  // ==========================================
+  // 3. CIRCULARS & COMPANY FORMS / SOPS
+  // ==========================================
+  router.get('/circulars', requireAuth, async (req, res) => {
+    const list = await readJsonFile(FILES.circulars, []);
+    res.json({ circulars: list });
+  });
+
+  router.post('/circulars', requireAdmin, docUpload.single('file'), async (req, res) => {
+    const { title, department = 'All', summary = '' } = req.body || {};
+    if (!title) return res.status(400).json({ error: 'Title is required' });
+    const list = await readJsonFile(FILES.circulars, []);
+    const item = {
+      id: `circ-${uuidv4().slice(0, 8)}`,
+      title: String(title).trim(),
+      department,
+      summary: String(summary).trim(),
+      fileUrl: req.file ? `/api/workplace/docs/${req.file.filename}` : null,
+      fileName: req.file ? req.file.originalname : null,
+      acknowledgedBy: [],
+      createdBy: req.user.displayName || req.user.username,
+      createdAt: new Date().toISOString()
+    };
+    list.unshift(item);
+    await writeJsonFileAtomic(FILES.circulars, list);
+    res.status(201).json({ success: true, circular: item });
+  });
+
+  router.post('/circulars/:id/acknowledge', requireAuth, async (req, res) => {
+    const list = await readJsonFile(FILES.circulars, []);
+    const item = list.find((c) => c.id === req.params.id);
+    if (!item) return res.status(404).json({ error: 'Circular not found' });
+    if (!Array.isArray(item.acknowledgedBy)) item.acknowledgedBy = [];
+    if (!item.acknowledgedBy.includes(req.user.id)) item.acknowledgedBy.push(req.user.id);
+    await writeJsonFileAtomic(FILES.circulars, list);
+    res.json({ success: true, circular: item });
+  });
+
+  router.get('/forms', requireAuth, async (req, res) => {
+    const defaults = [
+      { id: 'form-1', title: 'IT Access & New User Form', category: 'IT', version: 'v1.2', fileUrl: null },
+      { id: 'form-2', title: 'Material Gate Pass Format', category: 'Security', version: 'v2.0', fileUrl: null }
+    ];
+    const list = await readJsonFile(FILES.forms, defaults);
+    res.json({ forms: list });
+  });
+
+  router.post('/forms', requireAdmin, docUpload.single('file'), async (req, res) => {
+    const { title, category = 'General', version = 'v1.0' } = req.body || {};
+    if (!title) return res.status(400).json({ error: 'Title is required' });
+    const list = await readJsonFile(FILES.forms, []);
+    const item = {
+      id: `form-${uuidv4().slice(0, 8)}`,
+      title: String(title).trim(),
+      category,
+      version,
+      fileUrl: req.file ? `/api/workplace/docs/${req.file.filename}` : null,
+      fileName: req.file ? req.file.originalname : null,
+      createdAt: new Date().toISOString()
+    };
+    list.unshift(item);
+    await writeJsonFileAtomic(FILES.forms, list);
+    res.status(201).json({ success: true, form: item });
+  });
+
+  router.get('/docs/:filename', requireAuth, (req, res) => {
+    const safeName = path.basename(req.params.filename);
+    const full = path.join(DOCS_DIR, safeName);
+    if (!fs.existsSync(full)) return res.status(404).json({ error: 'File not found' });
+    res.sendFile(full);
+  });
+
+  // ==========================================
+  // 4. EMPLOYEE DIRECTORY & CELEBRATIONS (Birthdays / Anniversaries)
+  // ==========================================
+  router.get('/directory', requireAuth, async (req, res) => {
+    const users = await readJsonFile(USERS_FILE, []);
+    const directory = users
+      .filter((u) => u.isActive !== false)
+      .map((u) => ({
+        id: u.id,
+        username: u.username,
+        displayName: u.displayName || u.username,
+        department: u.department || 'General',
+        designation: u.designation || 'Staff',
+        email: u.email || '',
+        extension: u.extension || '',
+        birthDate: u.birthDate || '',
+        joiningDate: u.joiningDate || ''
+      }));
+    res.json({ directory });
+  });
+
+  router.get('/celebrations', requireAuth, async (req, res) => {
+    const users = await readJsonFile(USERS_FILE, []);
+    const todayMD = new Date().toISOString().slice(5, 10);
+    const birthdays = [];
+    const anniversaries = [];
+    users.forEach((u) => {
+      if (u.birthDate && String(u.birthDate).slice(5, 10) === todayMD) {
+        birthdays.push({ id: u.id, displayName: u.displayName || u.username, department: u.department || 'General' });
+      }
+      if (u.joiningDate && String(u.joiningDate).slice(5, 10) === todayMD) {
+        anniversaries.push({ id: u.id, displayName: u.displayName || u.username, department: u.department || 'General' });
+      }
+    });
+    res.json({ birthdays, anniversaries });
+  });
+
+  // ==========================================
+  // 5. IT ASSET INVENTORY
+  // ==========================================
+  router.get('/assets', requireAuth, async (req, res) => {
+    const list = await readJsonFile(FILES.assets, []);
+    res.json({ assets: list });
+  });
+
+  router.post('/assets', requireAdmin, async (req, res) => {
+    const { assetTag, type = 'Desktop PC', model = '', assignedTo = '', department = '', warrantyExpiry = '' } = req.body || {};
+    if (!assetTag) return res.status(400).json({ error: 'Asset Tag is required' });
+    const list = await readJsonFile(FILES.assets, []);
+    const asset = {
+      id: `ast-${uuidv4().slice(0, 8)}`,
+      assetTag: String(assetTag).trim(),
+      type,
+      model,
+      assignedTo,
+      department,
+      warrantyExpiry,
+      status: 'ACTIVE',
+      createdAt: new Date().toISOString()
+    };
+    list.unshift(asset);
+    await writeJsonFileAtomic(FILES.assets, list);
+    res.status(201).json({ success: true, asset });
+  });
+
+  router.delete('/assets/:id', requireSuperAdmin, async (req, res) => {
+    const list = await readJsonFile(FILES.assets, []);
+    const next = list.filter((a) => a.id !== req.params.id);
+    await writeJsonFileAtomic(FILES.assets, next);
+    res.json({ success: true });
+  });
+
+  // ==========================================
+  // 6. HOLIDAY & SHIFT CALENDAR
+  // ==========================================
+  router.get('/holidays', requireAuth, async (req, res) => {
+    const defaults = [
+      { id: 'hol-1', date: '2026-01-26', title: 'Republic Day', type: 'Public Holiday', shiftNote: 'General Shift Closed' },
+      { id: 'hol-2', date: '2026-05-01', title: 'Maharashtra Day', type: 'Public Holiday', shiftNote: 'All Units Closed' },
+      { id: 'hol-3', date: '2026-08-15', title: 'Independence Day', type: 'Public Holiday', shiftNote: 'Flag Hoisting at 08:00 AM' }
+    ];
+    const list = await readJsonFile(FILES.holidays, defaults);
+    res.json({ holidays: list.sort((a, b) => String(a.date).localeCompare(String(b.date))) });
+  });
+
+  router.post('/holidays', requireAdmin, async (req, res) => {
+    const { date, title, type = 'Public Holiday', shiftNote = '' } = req.body || {};
+    if (!date || !title) return res.status(400).json({ error: 'Date and title are required' });
+    const list = await readJsonFile(FILES.holidays, []);
+    const item = { id: `hol-${uuidv4().slice(0, 8)}`, date, title: String(title).trim(), type, shiftNote };
+    list.push(item);
+    await writeJsonFileAtomic(FILES.holidays, list);
+    res.status(201).json({ success: true, holiday: item });
+  });
+
+  // ==========================================
+  // 7. MEETING ROOM BOOKING (With Conflict Detection)
+  // ==========================================
+  router.get('/meetings', requireAuth, async (req, res) => {
+    const list = await readJsonFile(FILES.meetings, []);
+    res.json({ bookings: list });
+  });
+
+  router.post('/meetings', requireAuth, async (req, res) => {
+    const { room = 'Main Boardroom', date, startTime, endTime, purpose = '' } = req.body || {};
+    if (!date || !startTime || !endTime) return res.status(400).json({ error: 'Date, startTime, and endTime are required' });
+    if (startTime >= endTime) return res.status(400).json({ error: 'End time must be after start time' });
+
+    const list = await readJsonFile(FILES.meetings, []);
+    const conflict = list.find(
+      (b) => b.room === room && b.date === date && startTime < b.endTime && endTime > b.startTime
+    );
+    if (conflict) {
+      return res.status(409).json({
+        error: `${room} is already booked from ${conflict.startTime} to ${conflict.endTime} by ${conflict.bookedBy}`
+      });
+    }
+
+    const booking = {
+      id: `mtg-${uuidv4().slice(0, 8)}`,
+      room,
+      date,
+      startTime,
+      endTime,
+      purpose: String(purpose).trim(),
+      bookedBy: req.user.displayName || req.user.username,
+      userId: req.user.id,
+      createdAt: new Date().toISOString()
+    };
+    list.unshift(booking);
+    await writeJsonFileAtomic(FILES.meetings, list);
+    res.status(201).json({ success: true, booking });
+  });
+
+  // ==========================================
+  // 8. VEHICLE REQUEST & DISPATCH
+  // ==========================================
+  router.get('/vehicles', requireAuth, async (req, res) => {
+    const list = await readJsonFile(FILES.vehicles, []);
+    const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
+    res.json({ requests: isAdminUser ? list : list.filter((v) => v.userId === req.user.id) });
+  });
+
+  router.post('/vehicles', requireAuth, async (req, res) => {
+    const { date, destination, purpose = '', passengers = 1 } = req.body || {};
+    if (!date || !destination) return res.status(400).json({ error: 'Date and destination are required' });
+    const list = await readJsonFile(FILES.vehicles, []);
+    const item = {
+      id: `veh-${uuidv4().slice(0, 8)}`,
+      userId: req.user.id,
+      requesterName: req.user.displayName || req.user.username,
+      department: req.user.department || 'General',
+      date,
+      destination: String(destination).trim(),
+      purpose: String(purpose).trim(),
+      passengers: Number(passengers) || 1,
+      status: 'PENDING',
+      assignedVehicle: '',
+      driverName: '',
+      createdAt: new Date().toISOString()
+    };
+    list.unshift(item);
+    await writeJsonFileAtomic(FILES.vehicles, list);
+    res.status(201).json({ success: true, request: item });
+  });
+
+  router.patch('/vehicles/:id', requireAdmin, async (req, res) => {
+    const { status, assignedVehicle, driverName } = req.body || {};
+    const list = await readJsonFile(FILES.vehicles, []);
+    const item = list.find((v) => v.id === req.params.id);
+    if (!item) return res.status(404).json({ error: 'Vehicle request not found' });
+    if (status) item.status = status;
+    if (assignedVehicle !== undefined) item.assignedVehicle = String(assignedVehicle).trim();
+    if (driverName !== undefined) item.driverName = String(driverName).trim();
+    await writeJsonFileAtomic(FILES.vehicles, list);
+    res.json({ success: true, request: item });
+  });
+
+  // ==========================================
+  // 9. EMPLOYEE SUGGESTION BOX
+  // ==========================================
+  router.get('/suggestions', requireAuth, async (req, res) => {
+    const list = await readJsonFile(FILES.suggestions, []);
+    const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
+    res.json({ suggestions: isAdminUser ? list : list.filter((s) => s.userId === req.user.id) });
+  });
+
+  router.post('/suggestions', requireAuth, async (req, res) => {
+    const { category = 'General', message, anonymous = false } = req.body || {};
+    if (!message) return res.status(400).json({ error: 'Message is required' });
+    const list = await readJsonFile(FILES.suggestions, []);
+    const item = {
+      id: `sug-${uuidv4().slice(0, 8)}`,
+      userId: req.user.id,
+      author: anonymous ? 'Anonymous Employee' : (req.user.displayName || req.user.username),
+      category,
+      message: String(message).trim(),
+      createdAt: new Date().toISOString()
+    };
+    list.unshift(item);
+    await writeJsonFileAtomic(FILES.suggestions, list);
+    res.status(201).json({ success: true, suggestion: item });
+  });
+
+  return router;
+};

@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
   Plus,
@@ -17,7 +17,9 @@ import {
   AtSign,
   Search,
   Sparkles,
-  Link2
+  Link2,
+  Download,
+  Upload
 } from 'lucide-react';
 import { Button } from '../../components/common/Button';
 import { Modal } from '../../components/common/Modal';
@@ -34,6 +36,26 @@ export function AdminUsersPage() {
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState('accounts'); // 'accounts' | 'profiles'
   const [profileSearch, setProfileSearch] = useState('');
+  const [importingUsers, setImportingUsers] = useState(false);
+  const userXlsxRef = useRef(null);
+
+  const handleImportUsersXlsx = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setImportingUsers(true);
+    try {
+      const fd = new FormData();
+      fd.append('file', file);
+      const res = await api.post('/api/admin/users/import-xlsx', fd);
+      showToast(`Imported users: ${res.createdCount} created, ${res.updatedCount} updated`, 'success');
+      fetchUsers();
+    } catch (err) {
+      showToast(err.message || 'User Excel import failed', 'error');
+    } finally {
+      setImportingUsers(false);
+      if (userXlsxRef.current) userXlsxRef.current.value = '';
+    }
+  };
 
   // User form modal
   const [userModalOpen, setUserModalOpen] = useState(false);
@@ -623,6 +645,40 @@ export function AdminUsersPage() {
           <div className="flex items-center gap-2.5">
             <Button onClick={handleOpenCreate} size="sm" icon={Plus}>
               Create User Account
+            </Button>
+          </div>
+        </div>
+
+        {/* Bulk User Excel Onboarding Bar */}
+        <div className="mt-4 p-3.5 rounded-2xl bg-surface-50 border border-surface-200 flex flex-wrap items-center justify-between gap-3">
+          <p className="text-xs text-surface-600">
+            <span className="font-bold text-surface-900">Bulk Employee Onboarding (.xlsx):</span>{' '}
+            Download the sample template, add employees, and upload to create/update accounts in bulk.
+          </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => window.open('/api/admin/users/sample-xlsx', '_blank')}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-surface-200 bg-white text-xs font-semibold text-surface-700 hover:bg-surface-100"
+            >
+              <Download className="w-3.5 h-3.5" /> Sample .xlsx
+            </button>
+            <input
+              ref={userXlsxRef}
+              type="file"
+              accept=".xlsx,.xls,.csv"
+              onChange={handleImportUsersXlsx}
+              className="hidden"
+            />
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              icon={Upload}
+              loading={importingUsers}
+              onClick={() => userXlsxRef.current?.click()}
+            >
+              Upload Users .xlsx
             </Button>
           </div>
         </div>

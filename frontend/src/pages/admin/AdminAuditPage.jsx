@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { ShieldCheck, Search, Filter, AlertCircle, CheckCircle2 } from 'lucide-react';
+import { ShieldCheck, Search, Filter, AlertCircle, CheckCircle2, Download } from 'lucide-react';
 import { Table } from '../../components/common/Table';
 import { Badge } from '../../components/common/Badge';
 import { SearchInput } from '../../components/common/SearchInput';
@@ -122,9 +122,18 @@ export function AdminAuditPage() {
             </p>
           </div>
         </div>
-        <span className="text-[10px] font-bold px-2.5 py-1 bg-emerald-200 text-emerald-900 rounded-full w-fit">
-          Log Sealed & Validated
-        </span>
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => window.open('/api/admin/audit/export-csv', '_blank')}
+            className="inline-flex items-center gap-1.5 text-xs font-bold px-3 py-1.5 bg-white border border-emerald-300 text-emerald-800 rounded-xl hover:bg-emerald-50 transition-colors"
+          >
+            <Download className="w-3.5 h-3.5" /> Export CSV
+          </button>
+          <span className="text-[0.65rem] font-bold px-2.5 py-1 bg-emerald-200 text-emerald-900 rounded-full w-fit">
+            Log Sealed &amp; Validated
+          </span>
+        </div>
       </div>
 
       {/* Filter and Search Bar */}
