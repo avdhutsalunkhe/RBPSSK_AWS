@@ -202,7 +202,7 @@ export function AdminOverviewPage() {
                 ? 'bg-rose-600 text-white'
                 : announcementType === 'success'
                 ? 'bg-emerald-600 text-white'
-                : 'bg-brand-600 text-white'
+                : 'bg-purple-600 text-white'
             }`}>
               <Megaphone className="w-3 h-3" />
               <span>{announcementType.toUpperCase()}</span>

@@ -74,8 +74,8 @@ export function AppHeader({ onToggleSidebar, headerSearchSlot }) {
         };
       default:
         return {
-          container: 'bg-brand-50/90 border-brand-200/90 text-brand-950',
-          badge: 'bg-brand-600 text-white',
+          container: 'bg-purple-50/90 border-purple-200/90 text-purple-950',
+          badge: 'bg-purple-600 text-white',
           label: 'Notice'
         };
     }
