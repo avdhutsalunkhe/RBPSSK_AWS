@@ -9,6 +9,7 @@ import { SearchInput } from '../../components/common/SearchInput';
 import { Modal } from '../../components/common/Modal';
 import { Button } from '../../components/common/Button';
 import { api } from '../../services/api';
+import { t, translateBatch } from '../../utils/i18n';
 
 export function DashboardPage() {
   const { user } = useAuth();
@@ -28,6 +29,27 @@ export function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [activePortalForVault, setActivePortalForVault] = useState(null);
+  const [lang, setLang] = useState(() => localStorage.getItem('rbpssk_lang') || 'en');
+  const [translatedMap, setTranslatedMap] = useState({});
+
+  useEffect(() => {
+    const onLang = (e) => setLang(e.detail || 'en');
+    window.addEventListener('rbpssk:lang', onLang);
+    return () => window.removeEventListener('rbpssk:lang', onLang);
+  }, []);
+
+  useEffect(() => {
+    if (lang === 'en' || portals.length === 0) {
+      setTranslatedMap({});
+      return;
+    }
+    const strings = [];
+    portals.forEach((p) => {
+      if (p.name) strings.push(p.name);
+      if (p.subtitle) strings.push(p.subtitle);
+    });
+    translateBatch(strings, lang).then(setTranslatedMap).catch(() => {});
+  }, [lang, portals]);
 
   // Load user's authorized portals, preferences, health status, and celebrations
   useEffect(() => {
@@ -113,20 +135,20 @@ export function DashboardPage() {
         <div className="space-y-1.5 relative z-10 min-w-0 flex-1">
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md text-[0.6875rem] font-semibold text-brand-200 border border-white/10">
             <Sparkles className="w-[1em] h-[1em]" />
-            <span>Secure Enterprise Workspace</span>
+            <span>{t(lang, 'secureWorkspace')}</span>
           </div>
           <h1 className="text-[clamp(1.35rem,2.2vw,1.875rem)] font-extrabold tracking-tight break-words">
-            Welcome back, <span className="text-brand-300">{user?.displayName || user?.username}</span>
+            {t(lang, 'welcomeBack')} <span className="text-brand-300">{user?.displayName || user?.username}</span>
           </h1>
           <p className="text-xs sm:text-sm text-surface-300 max-w-xl">
-            Access your authorized applications with client-side encrypted credentials and single-click launch.
+            {t(lang, 'heroSubtitle')}
           </p>
         </div>
 
         {/* Quick Stat Badges */}
         <div className="flex flex-wrap items-center gap-3 relative z-10 shrink-0">
           <div className="bg-white/10 backdrop-blur-md border border-white/15 px-4 py-3 rounded-2xl text-left">
-            <p className="text-[0.625rem] uppercase font-bold text-surface-300 tracking-wider">Authorized Portals</p>
+            <p className="text-[0.625rem] uppercase font-bold text-surface-300 tracking-wider">{t(lang, 'authorizedPortals')}</p>
             <p className="text-[clamp(1.25rem,2vw,1.5rem)] font-extrabold text-white mt-0.5">{portals.length}</p>
           </div>
         </div>
@@ -210,7 +232,15 @@ export function DashboardPage() {
           {filteredPortals.map((portal) => (
             <PortalCard
               key={portal.id}
-              portal={portal}
+              portal={
+                lang !== 'en'
+                  ? {
+                      ...portal,
+                      name: translatedMap[portal.name] || portal.name,
+                      subtitle: translatedMap[portal.subtitle] || portal.subtitle
+                    }
+                  : portal
+              }
               onOpenCredentials={setActivePortalForVault}
               isFavorite={favoriteIds.includes(portal.id)}
               onToggleFavorite={handleToggleFavorite}

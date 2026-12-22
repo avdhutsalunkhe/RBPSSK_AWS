@@ -37,6 +37,7 @@ module.exports = function createFeaturesRoutes(deps) {
   const SSL_DOMAINS_FILE = path.join(DATA_DIR, 'ssl_domains.json');
   const ALERT_CONFIG_FILE = path.join(DATA_DIR, 'alert_config.json');
   const SSO_TOKENS_FILE = path.join(DATA_DIR, 'sso_tokens.json');
+  const TRANSLATIONS_FILE = path.join(DATA_DIR, 'translations.json');
 
   const xlsxUpload = multer({
     storage: multer.memoryStorage(),
@@ -92,6 +93,133 @@ module.exports = function createFeaturesRoutes(deps) {
 
     await writeJsonFileAtomic(PREFS_FILE, allPrefs);
     res.json({ success: true, preferences: allPrefs[req.user.id] });
+  });
+
+  // ==========================================
+  // 1b. AI TRANSLATION WITH MONGODB + FILE CACHE
+  // First time -> Gemini API -> saved in MongoDB; 2nd+ time -> served from DB
+  // ==========================================
+  router.post('/translate', requireAuth, async (req, res) => {
+    const { texts = [], targetLang = 'mr' } = req.body || {};
+    if (!Array.isArray(texts) || texts.length === 0) {
+      return res.json({ translations: {}, source: 'empty' });
+    }
+
+    const cleanTexts = Array.from(
+      new Set(texts.map((t) => String(t || '').trim()).filter(Boolean))
+    ).slice(0, 60);
+
+    if (targetLang === 'en') {
+      const identity = {};
+      cleanTexts.forEach((t) => { identity[t] = t; });
+      return res.json({ translations: identity, source: 'identity' });
+    }
+
+    const results = {};
+    const missing = [];
+
+    // 1. Check MongoDB cache first, then JSON fallback
+    let mongoCol = null;
+    try {
+      if (db?.getDb) {
+        const mongo = await db.getDb();
+        mongoCol = mongo.collection('translations');
+        const cachedDocs = await mongoCol
+          .find({ targetLang, sourceText: { $in: cleanTexts } })
+          .toArray();
+        cachedDocs.forEach((doc) => {
+          results[doc.sourceText] = doc.translatedText;
+        });
+      }
+    } catch {}
+
+    const jsonCache = await readJsonFile(TRANSLATIONS_FILE, {});
+    const langCache = jsonCache[targetLang] || {};
+    cleanTexts.forEach((txt) => {
+      if (!results[txt]) {
+        if (langCache[txt]) {
+          results[txt] = langCache[txt];
+        } else {
+          missing.push(txt);
+        }
+      }
+    });
+
+    if (missing.length === 0) {
+      return res.json({ translations: results, source: 'db_cache', cachedCount: cleanTexts.length });
+    }
+
+    // 2. Call Gemini API only for uncached strings
+    const apiKey = process.env.GEMINI_API_KEY;
+    const model = process.env.GEMINI_TRANSLATE_MODEL || 'gemini-2.5-flash';
+    let apiTranslated = {};
+
+    if (apiKey) {
+      try {
+        const langLabel = targetLang === 'mr' ? 'Marathi (मराठी)' : targetLang;
+        const prompt = `Translate each string in the JSON array below into ${langLabel}. Keep brand names like "RBPSSK" and technical acronyms like "IT", "SOP", "QR", "SSL", "AWS" natural. Return ONLY a valid JSON object mapping each exact original string to its ${langLabel} translation.\n\n${JSON.stringify(missing)}`;
+
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(apiKey)}`;
+        const geminiRes = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }] }],
+            generationConfig: { responseMimeType: 'application/json', temperature: 0.1 }
+          })
+        });
+
+        if (geminiRes.ok) {
+          const payload = await geminiRes.json();
+          const rawText = payload?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+          const parsed = JSON.parse(rawText);
+          if (parsed && typeof parsed === 'object') {
+            apiTranslated = parsed;
+          }
+        }
+      } catch (err) {
+        console.warn('[TRANSLATE] Gemini API fallback:', err.message);
+      }
+    }
+
+    // 3. Persist newly translated pairs to MongoDB + JSON cache
+    const newRecords = [];
+    missing.forEach((txt) => {
+      const translated = apiTranslated[txt] ? String(apiTranslated[txt]).trim() : txt;
+      results[txt] = translated;
+      if (apiTranslated[txt]) {
+        langCache[txt] = translated;
+        newRecords.push({
+          sourceText: txt,
+          targetLang,
+          translatedText: translated,
+          model,
+          createdAt: new Date().toISOString()
+        });
+      }
+    });
+
+    if (newRecords.length > 0) {
+      jsonCache[targetLang] = langCache;
+      await writeJsonFileAtomic(TRANSLATIONS_FILE, jsonCache).catch(() => {});
+      if (mongoCol) {
+        await Promise.all(
+          newRecords.map((rec) =>
+            mongoCol.updateOne(
+              { sourceText: rec.sourceText, targetLang: rec.targetLang },
+              { $set: rec },
+              { upsert: true }
+            )
+          )
+        ).catch(() => {});
+      }
+    }
+
+    res.json({
+      translations: results,
+      source: newRecords.length > 0 ? 'gemini_and_db' : 'fallback',
+      newlyCached: newRecords.length
+    });
   });
 
   // ==========================================
