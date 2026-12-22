@@ -3,6 +3,7 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { RequireAuth } from './RequireAuth';
 import { RequireAdmin } from './RequireAdmin';
 import { RequireToolsAccess } from './RequireToolsAccess';
+import { RequireWorkplaceAccess } from './RequireWorkplaceAccess';
 import { PublicOnly } from './PublicOnly';
 import { AppLayout } from '../components/layout/AppLayout';
 
@@ -49,7 +50,9 @@ export function AppRoutes() {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/portals/:id" element={<PortalDetailPage />} />
           <Route path="/personal-links" element={<PersonalLinksPage />} />
-          <Route path="/workplace" element={<WorkplacePage />} />
+          <Route element={<RequireWorkplaceAccess />}>
+            <Route path="/workplace" element={<WorkplacePage />} />
+          </Route>
           <Route element={<RequireToolsAccess />}>
             <Route path="/tools" element={<ToolsPage />} />
           </Route>

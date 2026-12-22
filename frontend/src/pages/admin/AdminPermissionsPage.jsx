@@ -12,6 +12,7 @@ export function AdminPermissionsPage() {
   const [selectedUserId, setSelectedUserId] = useState('');
   const [userPermissions, setUserPermissions] = useState([]);
   const [canAccessTools, setCanAccessTools] = useState(false);
+  const [canAccessWorkplace, setCanAccessWorkplace] = useState(true);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [userSearch, setUserSearch] = useState('');
@@ -47,10 +48,12 @@ export function AdminPermissionsPage() {
       .then((data) => {
         setUserPermissions(Array.isArray(data.portalIds) ? data.portalIds : []);
         setCanAccessTools(data.canAccessTools === true);
+        setCanAccessWorkplace(data.canAccessWorkplace !== false);
       })
       .catch(() => {
         setUserPermissions([]);
         setCanAccessTools(false);
+        setCanAccessWorkplace(true);
       });
   };
 
@@ -127,11 +130,13 @@ export function AdminPermissionsPage() {
   const handleSelectAll = () => {
     setUserPermissions(portals.map((p) => p.id));
     setCanAccessTools(true);
+    setCanAccessWorkplace(true);
   };
 
   const handleClearAll = () => {
     setUserPermissions([]);
     setCanAccessTools(false);
+    setCanAccessWorkplace(false);
   };
 
   const handleSave = async () => {
@@ -140,6 +145,7 @@ export function AdminPermissionsPage() {
       await api.post(`/api/admin/permissions/${selectedUserId}`, {
         portalIds: userPermissions,
         canAccessTools,
+        canAccessWorkplace,
       });
       showToast('Portal and module permissions updated successfully!', 'success');
     } catch (err) {
@@ -335,6 +341,39 @@ export function AdminPermissionsPage() {
               </div>
               <Badge variant={canAccessTools ? 'warning' : 'neutral'} size="sm">
                 {canAccessTools ? 'Allowed' : 'Locked'}
+              </Badge>
+            </div>
+
+            <div
+              onClick={() => setCanAccessWorkplace((prev) => !prev)}
+              className={`p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between select-none ${
+                canAccessWorkplace
+                  ? 'bg-indigo-50/60 border-indigo-300 text-indigo-950 shadow-soft-sm'
+                  : 'bg-surface-50/60 border-surface-200 text-surface-600 hover:bg-surface-100'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors ${
+                    canAccessWorkplace
+                      ? 'bg-indigo-600 border-indigo-600 text-white'
+                      : 'bg-white border-surface-300'
+                  }`}
+                >
+                  {canAccessWorkplace && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                </div>
+                <div>
+                  <p className="text-xs font-bold leading-tight flex items-center gap-1.5">
+                    Workplace Hub
+                    <span className="text-[0.5625rem] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">
+                      Operations
+                    </span>
+                  </p>
+                  <p className="text-[0.625rem] text-surface-400 font-medium">Tickets, Circulars, Rooms &amp; Directory</p>
+                </div>
+              </div>
+              <Badge variant={canAccessWorkplace ? 'purple' : 'neutral'} size="sm">
+                {canAccessWorkplace ? 'Allowed' : 'Locked'}
               </Badge>
             </div>
           </div>

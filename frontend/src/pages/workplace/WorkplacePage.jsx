@@ -34,6 +34,9 @@ export function WorkplacePage() {
   const { user, isAdmin } = useAuth();
   const { showToast } = useToast();
   const [activeTab, setActiveTab] = useState('tickets');
+  const canViewAssets =
+    isAdmin || String(user?.department || '').trim().toUpperCase() === 'IT';
+  const visibleTabs = TABS.filter((tab) => tab.id !== 'assets' || canViewAssets);
 
   const [tickets, setTickets] = useState([]);
   const [circulars, setCirculars] = useState([]);
@@ -102,7 +105,7 @@ export function WorkplacePage() {
         </p>
 
         <div className="mt-5 pt-4 border-t border-surface-100 flex flex-wrap gap-2">
-          {TABS.map((tab) => {
+          {visibleTabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (

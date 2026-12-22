@@ -63,6 +63,17 @@ module.exports = function createWorkplaceRoutes(deps) {
     limits: { fileSize: 15 * 1024 * 1024 }
   });
 
+  const requireWorkplaceAccess = (req, res, next) => {
+    if (!req.user) return res.status(401).json({ error: 'Authentication required' });
+    const isPrivileged = req.user.role === 'superadmin' || req.user.role === 'admin';
+    if (isPrivileged || req.user.canAccessWorkplace !== false) {
+      return next();
+    }
+    return res.status(403).json({ error: 'Workplace Hub access is restricted for your account' });
+  };
+
+  router.use(requireAuth, requireWorkplaceAccess);
+
   // ==========================================
   // 1. SELF-SERVICE PORTAL ACCESS REQUESTS + TIME-BOUND EXPIRY
   // ==========================================
@@ -299,9 +310,16 @@ module.exports = function createWorkplaceRoutes(deps) {
   });
 
   // ==========================================
-  // 5. IT ASSET INVENTORY
+  // 5. IT ASSET INVENTORY (Restricted to Admin / SuperAdmin / IT Dept)
   // ==========================================
   router.get('/assets', requireAuth, async (req, res) => {
+    const isAllowed =
+      req.user.role === 'admin' ||
+      req.user.role === 'superadmin' ||
+      String(req.user.department || '').trim().toUpperCase() === 'IT';
+    if (!isAllowed) {
+      return res.status(403).json({ error: 'IT Asset Inventory is restricted to IT / Admin roles' });
+    }
     const list = await readJsonFile(FILES.assets, []);
     res.json({ assets: list });
   });

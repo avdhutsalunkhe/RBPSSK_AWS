@@ -26,7 +26,9 @@ export function AppSidebar({ isOpen, onClose }) {
     return () => window.removeEventListener('rbpssk:lang', onLang);
   }, []);
   const isSuperAdmin = user?.role === 'superadmin' || user?.username === '2668';
+  const isPrivileged = isSuperAdmin || user?.role === 'admin';
   const hasToolsAccess = isSuperAdmin || user?.canAccessTools === true;
+  const hasWorkplaceAccess = isPrivileged || user?.canAccessWorkplace !== false;
 
   const formatSeconds = (sec) => {
     const m = Math.floor(sec / 60);
@@ -97,15 +99,17 @@ export function AppSidebar({ isOpen, onClose }) {
                 </div>
               </NavLink>
 
-              <NavLink to="/workplace" onClick={onClose} className={navItemClass}>
-                <div className="flex items-center gap-3">
-                  <Briefcase className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
-                  <span>{t(lang, 'workplaceHub')}</span>
-                </div>
-                <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                  All-in-One
-                </span>
-              </NavLink>
+              {hasWorkplaceAccess && (
+                <NavLink to="/workplace" onClick={onClose} className={navItemClass}>
+                  <div className="flex items-center gap-3">
+                    <Briefcase className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
+                    <span>{t(lang, 'workplaceHub')}</span>
+                  </div>
+                  <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
+                    All-in-One
+                  </span>
+                </NavLink>
+              )}
 
               {hasToolsAccess && (
                 <NavLink to="/tools" onClick={onClose} className={navItemClass}>
