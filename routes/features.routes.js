@@ -151,7 +151,7 @@ module.exports = function createFeaturesRoutes(deps) {
 
     // 2. Call Gemini API only for uncached strings
     const apiKey = process.env.GEMINI_API_KEY;
-    const model = process.env.GEMINI_TRANSLATE_MODEL || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_TRANSLATE_MODEL || 'gemini-3.5-flash-lite';
     let apiTranslated = {};
 
     if (apiKey) {
