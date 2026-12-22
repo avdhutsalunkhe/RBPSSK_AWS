@@ -190,10 +190,18 @@ module.exports = function createFeaturesRoutes(deps) {
       displayName: req.user.displayName,
       email: req.user.email,
       role: req.user.role,
-      targetApp,
+      targetApp: String(targetApp).slice(0, 64),
       expiresAt: new Date(now + 2 * 60 * 1000).toISOString()
     });
     await writeJsonFileAtomic(SSO_TOKENS_FILE, active);
+    await logSecurityEvent({
+      eventType: 'SSO_TOKEN_ISSUED',
+      severity: 'INFO',
+      userId: req.user.id,
+      ip: req.ip,
+      result: 'SUCCESS',
+      details: { targetApp: String(targetApp).slice(0, 64) }
+    }).catch(() => {});
     res.json({ success: true, ssoToken: token, expiresInSeconds: 120 });
   });
 
@@ -417,12 +425,25 @@ module.exports = function createFeaturesRoutes(deps) {
   router.get('/admin/audit/export-csv', requireSuperAdmin, async (req, res) => {
     const events = await readJsonFile(AUDIT_FILE, []);
     const header = 'timestamp,eventType,severity,userId,ip,result\n';
+    const sanitizeCsvCell = (val) => {
+      let s = String(val ?? '').replace(/"/g, '""');
+      if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+      return `"${s}"`;
+    };
     const lines = events.slice(0, 1000).map((e) =>
       [e.timestamp, e.eventType, e.severity, e.userId || '', e.ip || '', e.result || '']
-        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
+        .map(sanitizeCsvCell)
         .join(',')
     );
+    await logSecurityEvent({
+      eventType: 'AUDIT_LOGS_EXPORTED_CSV',
+      severity: 'INFO',
+      userId: req.user.id,
+      ip: req.ip,
+      result: 'SUCCESS'
+    }).catch(() => {});
     res.setHeader('Content-Type', 'text/csv');
+    res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Disposition', `attachment; filename="audit_logs_${new Date().toISOString().slice(0, 10)}.csv"`);
     res.send(header + lines.join('\n'));
   });
@@ -495,8 +516,30 @@ module.exports = function createFeaturesRoutes(deps) {
 
   router.put('/admin/alerts/config', requireSuperAdmin, async (req, res) => {
     const current = await readJsonFile(ALERT_CONFIG_FILE, {});
-    const updated = { ...current, ...(req.body || {}), updatedAt: new Date().toISOString() };
+    const {
+      webhookUrl = current.webhookUrl || '',
+      telegramBotToken = current.telegramBotToken || '',
+      telegramChatId = current.telegramChatId || '',
+      notifyOnNewDeviceLogin = current.notifyOnNewDeviceLogin ?? true,
+      notifyOnBackup = current.notifyOnBackup ?? true
+    } = req.body || {};
+
+    const updated = {
+      webhookUrl: String(webhookUrl).trim(),
+      telegramBotToken: String(telegramBotToken).trim(),
+      telegramChatId: String(telegramChatId).trim(),
+      notifyOnNewDeviceLogin: Boolean(notifyOnNewDeviceLogin),
+      notifyOnBackup: Boolean(notifyOnBackup),
+      updatedAt: new Date().toISOString()
+    };
     await writeJsonFileAtomic(ALERT_CONFIG_FILE, updated);
+    await logSecurityEvent({
+      eventType: 'ALERT_CONFIG_UPDATED',
+      severity: 'WARN',
+      userId: req.user.id,
+      ip: req.ip,
+      result: 'SUCCESS'
+    }).catch(() => {});
     res.json({ success: true, config: updated });
   });
 

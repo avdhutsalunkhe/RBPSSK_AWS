@@ -44,6 +44,7 @@ module.exports = function createWorkplaceRoutes(deps) {
     expiries: path.join(DATA_DIR, 'permission_expiries.json')
   };
 
+  const ALLOWED_DOC_EXTS = new Set(['.pdf', '.png', '.jpg', '.jpeg', '.xlsx', '.xls', '.docx', '.doc']);
   const docUpload = multer({
     storage: multer.diskStorage({
       destination: (_req, _file, cb) => cb(null, DOCS_DIR),
@@ -52,6 +53,13 @@ module.exports = function createWorkplaceRoutes(deps) {
         cb(null, `doc-${uuidv4().slice(0, 8)}${ext}`);
       }
     }),
+    fileFilter: (_req, file, cb) => {
+      const ext = path.extname(file.originalname || '').toLowerCase();
+      if (!ALLOWED_DOC_EXTS.has(ext)) {
+        return cb(new Error('Unsupported file type. Allowed: PDF, PNG, JPG, XLSX, DOCX'));
+      }
+      cb(null, true);
+    },
     limits: { fileSize: 15 * 1024 * 1024 }
   });
 
@@ -248,6 +256,8 @@ module.exports = function createWorkplaceRoutes(deps) {
     const safeName = path.basename(req.params.filename);
     const full = path.join(DOCS_DIR, safeName);
     if (!fs.existsSync(full)) return res.status(404).json({ error: 'File not found' });
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "default-src 'none'");
     res.sendFile(full);
   });
 
@@ -320,6 +330,14 @@ module.exports = function createWorkplaceRoutes(deps) {
     const list = await readJsonFile(FILES.assets, []);
     const next = list.filter((a) => a.id !== req.params.id);
     await writeJsonFileAtomic(FILES.assets, next);
+    await logSecurityEvent({
+      eventType: 'IT_ASSET_DELETED',
+      severity: 'WARN',
+      userId: req.user.id,
+      ip: req.ip,
+      result: 'SUCCESS',
+      details: { assetId: req.params.id }
+    }).catch(() => {});
     res.json({ success: true });
   });
 
