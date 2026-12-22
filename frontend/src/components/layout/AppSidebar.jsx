@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useEffect } from 'react';
 import { NavLink } from 'react-router-dom';
 import {
   LayoutGrid,
@@ -13,10 +13,18 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { useVault } from '../../context/VaultContext';
+import { t } from '../../utils/i18n';
 
 export function AppSidebar({ isOpen, onClose }) {
   const { user, isAdmin } = useAuth();
   const { isVaultUnlocked, remainingSeconds, lockVault } = useVault();
+  const [lang, setLang] = useState(() => localStorage.getItem('rbpssk_lang') || 'en');
+
+  useEffect(() => {
+    const onLang = (e) => setLang(e.detail || 'en');
+    window.addEventListener('rbpssk:lang', onLang);
+    return () => window.removeEventListener('rbpssk:lang', onLang);
+  }, []);
   const isSuperAdmin = user?.role === 'superadmin' || user?.username === '2668';
   const hasToolsAccess = isSuperAdmin || user?.canAccessTools === true;
 
@@ -71,28 +79,28 @@ export function AppSidebar({ isOpen, onClose }) {
         {/* Navigation Items */}
         <div className="flex-1 overflow-y-auto px-3.5 py-4 space-y-6">
           <div>
-            <div className="px-3 mb-2 text-[11px] font-bold text-surface-400 uppercase tracking-wider">
-              Workspace
+            <div className="px-3 mb-2 text-[0.6875rem] font-bold text-surface-400 uppercase tracking-wider">
+              {t(lang, 'workspace')}
             </div>
             <nav className="space-y-1">
               <NavLink to="/dashboard" onClick={onClose} className={navItemClass}>
                 <div className="flex items-center gap-3">
                   <LayoutGrid className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
-                  <span>My Portals</span>
+                  <span>{t(lang, 'myPortals')}</span>
                 </div>
               </NavLink>
 
               <NavLink to="/personal-links" onClick={onClose} className={navItemClass}>
                 <div className="flex items-center gap-3">
                   <BookmarkCheck className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
-                  <span>Personal Links</span>
+                  <span>{t(lang, 'personalLinks')}</span>
                 </div>
               </NavLink>
 
               <NavLink to="/workplace" onClick={onClose} className={navItemClass}>
                 <div className="flex items-center gap-3">
                   <Briefcase className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
-                  <span>Workplace Hub</span>
+                  <span>{t(lang, 'workplaceHub')}</span>
                 </div>
                 <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
                   All-in-One
@@ -103,9 +111,9 @@ export function AppSidebar({ isOpen, onClose }) {
                 <NavLink to="/tools" onClick={onClose} className={navItemClass}>
                   <div className="flex items-center gap-3">
                     <Wrench className="w-4 h-4 text-surface-500 group-hover:text-amber-600 transition-colors" />
-                    <span>Tools</span>
+                    <span>{t(lang, 'tools')}</span>
                   </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
+                  <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
                     Utility
                   </span>
                 </NavLink>
@@ -117,14 +125,14 @@ export function AppSidebar({ isOpen, onClose }) {
           {isSuperAdmin && (
             <div>
               <div className="px-3 mb-2 flex items-center justify-between">
-                <span className="text-[11px] font-bold text-surface-400 uppercase tracking-wider">Administration</span>
-                <span className="text-[9px] font-bold px-1.5 py-0.2 rounded bg-rose-100 text-rose-800">SUPERADMIN</span>
+                <span className="text-[0.6875rem] font-bold text-surface-400 uppercase tracking-wider">Administration</span>
+                <span className="text-[0.5625rem] font-bold px-1.5 py-0.5 rounded bg-rose-100 text-rose-800">SUPERADMIN</span>
               </div>
               <nav className="space-y-1">
                 <NavLink to="/admin" onClick={onClose} className={navItemClass}>
                   <div className="flex items-center gap-3">
                     <ShieldCheck className="w-4 h-4 text-brand-600" />
-                    <span>Admin Control Center</span>
+                    <span>{t(lang, 'adminCenter')}</span>
                   </div>
                 </NavLink>
               </nav>
