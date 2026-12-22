@@ -80,26 +80,26 @@ export function AppHeader({ onToggleSidebar, headerSearchSlot }) {
   const tone = getToneStyles(announcement?.type);
 
   return (
-    <header className="sticky top-0 z-20 h-16 bg-white/95 backdrop-blur-md border-b border-surface-200/80 px-4 sm:px-6 flex items-center justify-between gap-4">
-      <div className="flex items-center gap-3 shrink-0">
+    <header className="sticky top-0 z-20 min-h-[4rem] py-2 bg-white/95 backdrop-blur-md border-b border-surface-200/80 px-4 sm:px-6 flex flex-wrap sm:flex-nowrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onToggleSidebar}
-          className="p-2 -ml-2 rounded-xl text-surface-500 hover:text-surface-900 hover:bg-surface-100 lg:hidden"
+          className="p-2 -ml-2 rounded-xl text-surface-500 hover:text-surface-900 hover:bg-surface-100 lg:hidden shrink-0"
           aria-label="Toggle navigation drawer"
         >
           <Menu className="w-5 h-5" />
         </button>
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-surface-900 tracking-tight leading-none whitespace-nowrap">{title}</h2>
+        <div className="min-w-0">
+          <h2 className="text-[clamp(0.95rem,1.2vw,1.125rem)] font-bold text-surface-900 tracking-tight leading-tight truncate">{title}</h2>
         </div>
       </div>
 
       {/* Marquee Right-to-Left Announcement Ticker in Empty Space */}
       {announcement?.enabled && announcement?.text ? (
-        <div className={`flex-1 max-w-2xl mx-2 sm:mx-4 overflow-hidden hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border shadow-soft-sm group ${tone.container}`}>
-          <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[10px] font-extrabold uppercase tracking-wider shrink-0 shadow-xs ${tone.badge}`}>
-            <Megaphone className="w-3 h-3 animate-pulse" />
+        <div className={`flex-1 min-w-0 max-w-2xl mx-2 sm:mx-4 overflow-hidden hidden md:flex items-center gap-2.5 px-3 py-1.5 rounded-2xl border shadow-soft-sm group ${tone.container}`}>
+          <div className={`flex items-center gap-1.5 px-2 py-0.5 rounded-lg text-[0.625rem] font-extrabold uppercase tracking-wider shrink-0 shadow-xs ${tone.badge}`}>
+            <Megaphone className="w-[1em] h-[1em] animate-pulse" />
             <span>{tone.label}</span>
           </div>
 
@@ -132,9 +132,9 @@ export function AppHeader({ onToggleSidebar, headerSearchSlot }) {
         <div className="flex-1" />
       )}
 
-      <div className="flex items-center gap-3 sm:gap-4 shrink-0">
+      <div className="flex items-center gap-2.5 sm:gap-4 shrink-0 min-w-0">
         {headerSearchSlot && (
-          <div className="w-48 sm:w-72 lg:w-96">
+          <div className="w-40 sm:w-64 lg:w-80 min-w-0 max-w-full">
             {headerSearchSlot}
           </div>
         )}

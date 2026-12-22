@@ -12,8 +12,8 @@ export function Table({
   className = "",
 }) {
   return (
-    <div className={`w-full overflow-hidden rounded-2xl border border-surface-200/80 bg-white shadow-card ${className}`}>
-      <div className="overflow-x-auto">
+    <div className={`w-full max-w-full overflow-hidden rounded-2xl border border-surface-200/80 bg-white shadow-card ${className}`}>
+      <div className="w-full overflow-x-auto">
         <table className="w-full text-left text-sm text-surface-700">
           <thead className="bg-surface-50/75 text-xs font-semibold uppercase tracking-wider text-surface-500 border-b border-surface-200">
             <tr>
@@ -65,7 +65,7 @@ export function Table({
       </div>
 
       {totalPages > 1 && (
-        <div className="flex items-center justify-between px-4 py-3 border-t border-surface-100 bg-surface-50/50 text-xs text-surface-500">
+        <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-t border-surface-100 bg-surface-50/50 text-xs text-surface-500">
           <div>
             Page <span className="font-semibold text-surface-800">{page}</span> of{' '}
             <span className="font-semibold text-surface-800">{totalPages}</span>

@@ -57,15 +57,15 @@ export function DashboardPage() {
   return (
     <div className="space-y-6">
       {/* Welcome & Stats Hero Banner */}
-      <div className="bg-gradient-to-r from-surface-900 via-surface-800 to-brand-950 rounded-3xl p-6 sm:p-8 text-white shadow-soft-lg flex flex-col md:flex-row md:items-center justify-between gap-6 relative overflow-hidden">
+      <div className="bg-gradient-to-r from-surface-900 via-surface-800 to-brand-950 rounded-3xl p-[clamp(1.25rem,2.5vw,2rem)] text-white shadow-soft-lg flex flex-wrap md:flex-nowrap items-start md:items-center justify-between gap-6 relative overflow-hidden">
         <div className="absolute right-0 top-0 -mt-10 -mr-10 w-64 h-64 bg-brand-500/20 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="space-y-1.5 relative z-10">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md text-[11px] font-semibold text-brand-200 border border-white/10">
-            <Sparkles className="w-3.5 h-3.5" />
+        <div className="space-y-1.5 relative z-10 min-w-0 flex-1">
+          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-white/10 backdrop-blur-md text-[0.6875rem] font-semibold text-brand-200 border border-white/10">
+            <Sparkles className="w-[1em] h-[1em]" />
             <span>Secure Enterprise Workspace</span>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight">
+          <h1 className="text-[clamp(1.35rem,2.2vw,1.875rem)] font-extrabold tracking-tight break-words">
             Welcome back, <span className="text-brand-300">{user?.displayName || user?.username}</span>
           </h1>
           <p className="text-xs sm:text-sm text-surface-300 max-w-xl">
@@ -74,18 +74,18 @@ export function DashboardPage() {
         </div>
 
         {/* Quick Stat Badges */}
-        <div className="flex items-center gap-3 relative z-10">
+        <div className="flex flex-wrap items-center gap-3 relative z-10 shrink-0">
           <div className="bg-white/10 backdrop-blur-md border border-white/15 px-4 py-3 rounded-2xl text-left">
-            <p className="text-[10px] uppercase font-bold text-surface-300 tracking-wider">Authorized Portals</p>
-            <p className="text-xl sm:text-2xl font-extrabold text-white mt-0.5">{portals.length}</p>
+            <p className="text-[0.625rem] uppercase font-bold text-surface-300 tracking-wider">Authorized Portals</p>
+            <p className="text-[clamp(1.25rem,2vw,1.5rem)] font-extrabold text-white mt-0.5">{portals.length}</p>
           </div>
         </div>
       </div>
 
       {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-4">
+      <div className="flex flex-wrap items-center justify-between gap-4 min-w-0">
         {/* Category Pills */}
-        <div className="flex items-center gap-2 overflow-x-auto pb-1 sm:pb-0 scrollbar-none">
+        <div className="flex flex-wrap items-center gap-2 min-w-0">
           {categories.map((cat) => (
             <button
               key={cat}
@@ -114,7 +114,7 @@ export function DashboardPage() {
 
       {/* Portal Cards Grid */}
       {loading ? (
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 sm:gap-6">
+        <div className="auto-grid-portals gap-6 sm:gap-7">
           {[1, 2, 3, 4, 5, 6].map((i) => (
             <div
               key={i}
@@ -156,7 +156,7 @@ export function DashboardPage() {
           )}
         </div>
       ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 2xl:grid-cols-3 gap-6 sm:gap-7">
+        <div className="auto-grid-portals gap-6 sm:gap-7">
           {filteredPortals.map((portal) => (
             <PortalCard
               key={portal.id}

@@ -161,16 +161,16 @@ export function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-surface-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 relative overflow-hidden">
+    <div className="min-h-screen bg-surface-50 flex flex-col justify-center py-10 px-4 sm:px-6 lg:px-8 relative overflow-x-clip">
       {/* Decorative gradient blur background */}
       <div className="absolute top-0 -left-4 w-96 h-96 bg-brand-100/50 rounded-full blur-3xl -z-10 pointer-events-none" />
       <div className="absolute bottom-0 -right-4 w-96 h-96 bg-rose-100/40 rounded-full blur-3xl -z-10 pointer-events-none" />
 
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
+      <div className="mx-auto w-full max-w-[min(92vw,28rem)] text-center">
         <div className="inline-flex items-center justify-center w-16 h-16 rounded-2xl bg-white shadow-soft-md border border-surface-200/80 mb-4 p-2.5">
           <img src="/logo.png" alt="RBPSSK Logo" className="w-full h-full object-contain" />
         </div>
-        <h2 className="text-2xl sm:text-3xl font-extrabold text-surface-900 tracking-tight">
+        <h2 className="text-[clamp(1.5rem,2.4vw,1.875rem)] font-extrabold text-surface-900 tracking-tight">
           Centralized Portal
         </h2>
         <p className="mt-1.5 text-xs sm:text-sm text-surface-500 font-medium">
@@ -178,7 +178,7 @@ export function LoginPage() {
         </p>
       </div>
 
-      <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md px-4 sm:px-0">
+      <div className="mt-8 mx-auto w-full max-w-[min(92vw,28rem)]">
         <div className="bg-white py-8 px-6 sm:px-8 shadow-card-hover rounded-3xl border border-surface-200/80">
           {error && (
             <div className="mb-5 flex items-start gap-3 p-3.5 bg-rose-50 border border-rose-200 rounded-xl text-rose-800 text-xs font-medium animate-in fade-in">

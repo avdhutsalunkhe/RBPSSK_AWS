@@ -3,6 +3,12 @@
 @tailwind utilities;
 
 @layer base {
+  html {
+    /* Smoothly scales root rem across zoom levels & viewports while respecting user browser zoom */
+    font-size: clamp(14px, 0.25vw + 13px, 16px);
+    overflow-x: clip;
+  }
+
   * {
     border-color: theme('colors.surface.200');
   }
@@ -11,13 +17,31 @@
     color: theme('colors.surface.800');
     background-color: theme('colors.surface.50');
     -webkit-font-smoothing: antialiased;
+    overflow-x: clip;
+  }
+
+  /* Keep SVG icons proportional to surrounding text when sized with em */
+  svg {
+    flex-shrink: 0;
   }
 }
 
-/* Custom scrollbars */
+@layer utilities {
+  .auto-grid-portals {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  }
+
+  .auto-grid-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  }
+}
+
+/* Custom scrollbars using relative rem units */
 ::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 0.375rem;
+  height: 0.375rem;
 }
 ::-webkit-scrollbar-track {
   background: transparent;

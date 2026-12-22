@@ -31,11 +31,11 @@ export function AdminLayout() {
   return (
     <div className="space-y-6">
       {/* Admin Title Area */}
-      <div className="bg-white rounded-3xl p-6 sm:p-8 border border-surface-200/80 shadow-card">
-        <div className="flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-[10px] font-bold uppercase tracking-wider w-fit mb-2">
+      <div className="bg-white rounded-3xl p-[clamp(1.25rem,2.5vw,2rem)] border border-surface-200/80 shadow-card min-w-0">
+        <div className="flex items-center gap-2 px-2.5 py-0.5 rounded-full bg-rose-50 text-rose-800 border border-rose-200 text-[0.625rem] font-bold uppercase tracking-wider w-fit mb-2">
           Administrative Privileges
         </div>
-        <h1 className="text-xl sm:text-2xl font-extrabold text-surface-900 tracking-tight">
+        <h1 className="text-[clamp(1.25rem,2vw,1.625rem)] font-extrabold text-surface-900 tracking-tight">
           Administrator Control Center
         </h1>
         <p className="mt-1 text-xs sm:text-sm text-surface-500 max-w-2xl">
@@ -43,7 +43,7 @@ export function AdminLayout() {
         </p>
 
         {/* Sub-tabs bar */}
-        <div className="mt-6 pt-5 border-t border-surface-100 flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none">
+        <div className="mt-6 pt-5 border-t border-surface-100 flex flex-wrap items-center gap-2 min-w-0">
           {tabs.map((tab) => {
             const Icon = tab.icon;
             return (

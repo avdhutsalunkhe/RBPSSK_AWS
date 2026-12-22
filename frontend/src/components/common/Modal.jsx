@@ -46,33 +46,33 @@ export function Modal({
         aria-hidden="true"
       />
 
-      <div className="flex min-h-full items-center justify-center p-4 text-center sm:p-0">
+      <div className="flex min-h-full items-center justify-center p-3 sm:p-4 text-center">
         <div
-          className={`relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-8 w-full ${maxWidth} border border-surface-200 ${className}`}
+          className={`relative transform overflow-hidden rounded-2xl bg-white text-left shadow-2xl transition-all sm:my-6 w-full max-w-[95vw] ${maxWidth} border border-surface-200 ${className}`}
           onClick={(e) => e.stopPropagation()}
         >
           {/* Header */}
-          <div className="flex items-start justify-between p-5 border-b border-surface-100 bg-surface-50/50">
-            <div>
-              <h3 className="text-base font-bold text-surface-900 leading-snug">{title}</h3>
+          <div className="flex items-start justify-between gap-3 p-4 sm:p-5 border-b border-surface-100 bg-surface-50/50">
+            <div className="min-w-0">
+              <h3 className="text-[clamp(0.95rem,1.2vw,1.1rem)] font-bold text-surface-900 leading-snug">{title}</h3>
               {subtitle && <p className="text-xs text-surface-500 mt-0.5">{subtitle}</p>}
             </div>
             <button
               type="button"
               onClick={onClose}
-              className="text-surface-400 hover:text-surface-700 p-1.5 rounded-lg hover:bg-surface-100 transition-colors"
+              className="text-surface-400 hover:text-surface-700 p-1.5 rounded-lg hover:bg-surface-100 transition-colors shrink-0"
               aria-label="Close modal"
             >
-              <X className="w-5 h-5" />
+              <X className="w-[1.25em] h-[1.25em]" />
             </button>
           </div>
 
           {/* Body */}
-          <div className={`p-6 max-h-[calc(100vh-200px)] overflow-y-auto ${bodyClassName}`}>{children}</div>
+          <div className={`p-4 sm:p-6 max-h-[calc(100dvh-11rem)] overflow-y-auto ${bodyClassName}`}>{children}</div>
 
           {/* Optional Footer */}
           {footer && (
-            <div className="px-6 py-4 bg-surface-50 border-t border-surface-100 flex items-center justify-end gap-3 rounded-b-2xl">
+            <div className="px-4 sm:px-6 py-3.5 sm:py-4 bg-surface-50 border-t border-surface-100 flex flex-wrap items-center justify-end gap-3 rounded-b-2xl">
               {footer}
             </div>
           )}

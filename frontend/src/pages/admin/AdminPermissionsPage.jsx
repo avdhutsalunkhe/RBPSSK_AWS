@@ -267,7 +267,7 @@ export function AdminPermissionsPage() {
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={handleSelectAll}
@@ -304,7 +304,7 @@ export function AdminPermissionsPage() {
         {loading ? (
           <div className="py-6 text-center text-xs text-surface-400">Loading module permissions...</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="auto-grid-cards gap-3">
             <div
               onClick={() => setCanAccessTools((prev) => !prev)}
               className={`p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between select-none ${
@@ -357,7 +357,7 @@ export function AdminPermissionsPage() {
         {loading ? (
           <div className="py-12 text-center text-xs text-surface-400">Loading permissions matrix...</div>
         ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+          <div className="auto-grid-cards gap-3">
             {portals.map((p) => {
               const isChecked = userPermissions.includes(p.id);
               return (
