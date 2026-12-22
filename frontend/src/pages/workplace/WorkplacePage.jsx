@@ -9,8 +9,6 @@ import {
   Laptop,
   ShieldCheck,
   MessageSquarePlus,
-  CheckCircle2,
-  XCircle,
   Download
 } from 'lucide-react';
 import { api } from '../../services/api';
@@ -36,7 +34,13 @@ export function WorkplacePage() {
   const [activeTab, setActiveTab] = useState('tickets');
   const canViewAssets =
     isAdmin || String(user?.department || '').trim().toUpperCase() === 'IT';
-  const visibleTabs = TABS.filter((tab) => tab.id !== 'assets' || canViewAssets);
+  const customSections = Array.isArray(user?.workplaceSections) ? user.workplaceSections : null;
+  const visibleTabs = TABS.filter((tab) => {
+    if (customSections) {
+      return customSections.includes(tab.id);
+    }
+    return tab.id !== 'assets' || canViewAssets;
+  });
 
   const [tickets, setTickets] = useState([]);
   const [circulars, setCirculars] = useState([]);
@@ -52,13 +56,15 @@ export function WorkplacePage() {
 
   // Quick form states
   const [ticketForm, setTicketForm] = useState({ subject: '', category: 'Portal Access', priority: 'Medium', description: '' });
-  const [circularTitle, setCircularTitle] = useState('');
-  const [circularSummary, setCircularSummary] = useState('');
-  const [holidayForm, setHolidayForm] = useState({ date: '', title: '', shiftNote: '' });
   const [meetingForm, setMeetingForm] = useState({ room: 'Main Boardroom', date: '', startTime: '10:00', endTime: '11:00', purpose: '' });
   const [vehicleForm, setVehicleForm] = useState({ date: '', destination: '', purpose: '', passengers: 1 });
-  const [assetForm, setAssetForm] = useState({ assetTag: '', type: 'Desktop PC', model: '', assignedTo: '', department: '', warrantyExpiry: '' });
   const [suggestionForm, setSuggestionForm] = useState({ category: 'General', message: '', anonymous: false });
+
+  useEffect(() => {
+    if (visibleTabs.length > 0 && !visibleTabs.some((t) => t.id === activeTab)) {
+      setActiveTab(visibleTabs[0].id);
+    }
+  }, [activeTab, visibleTabs]);
 
   const loadTabData = async (tab) => {
     try {
@@ -79,8 +85,9 @@ export function WorkplacePage() {
   };
 
   useEffect(() => {
+    if (!visibleTabs.some((t) => t.id === activeTab)) return;
     loadTabData(activeTab);
-  }, [activeTab]);
+  }, [activeTab, visibleTabs.length]);
 
   const filteredDirectory = directory.filter((d) => {
     const q = dirSearch.trim().toLowerCase();
@@ -127,8 +134,15 @@ export function WorkplacePage() {
         </div>
       </div>
 
+      {visibleTabs.length === 0 && (
+        <div className="bg-white rounded-3xl p-8 border border-surface-200/80 shadow-card text-center">
+          <p className="text-sm font-semibold text-surface-700">No Workplace sections are enabled for your account.</p>
+          <p className="text-xs text-surface-500 mt-1">Please contact your administrator to request access.</p>
+        </div>
+      )}
+
       {/* 1. IT HELPDESK TICKETS */}
-      {activeTab === 'tickets' && (
+      {visibleTabs.some((t) => t.id === 'tickets') && activeTab === 'tickets' && (
         <div className="auto-grid-portals gap-6">
           <form
             onSubmit={async (e) => {
@@ -197,20 +211,6 @@ export function WorkplacePage() {
                       <span className="px-2 py-0.5 rounded-full text-[0.65rem] font-bold bg-indigo-100 text-indigo-800">{t.status}</span>
                     </div>
                     <p className="text-surface-600">{t.description || t.category}</p>
-                    {isAdmin && t.status !== 'RESOLVED' && (
-                      <div className="pt-1 flex gap-2">
-                        <button
-                          type="button"
-                          onClick={async () => {
-                            await api.patch(`/api/workplace/tickets/${t.id}`, { status: 'RESOLVED' });
-                            loadTabData('tickets');
-                          }}
-                          className="text-[0.7rem] font-bold text-emerald-700 hover:underline"
-                        >
-                          Mark Resolved
-                        </button>
-                      </div>
-                    )}
                   </div>
                 ))
               )}
@@ -220,40 +220,10 @@ export function WorkplacePage() {
       )}
 
       {/* 2. CIRCULARS & FORMS */}
-      {activeTab === 'circulars' && (
+      {visibleTabs.some((t) => t.id === 'circulars') && activeTab === 'circulars' && (
         <div className="auto-grid-portals gap-6">
           <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
             <h3 className="text-sm font-bold text-surface-900">Official Circulars &amp; Notices</h3>
-            {isAdmin && (
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  await api.post('/api/workplace/circulars', { title: circularTitle, summary: circularSummary });
-                  setCircularTitle('');
-                  setCircularSummary('');
-                  showToast('Circular published!', 'success');
-                  loadTabData('circulars');
-                }}
-                className="space-y-2 p-3 rounded-2xl bg-surface-50 border border-surface-200"
-              >
-                <input
-                  type="text"
-                  required
-                  value={circularTitle}
-                  onChange={(e) => setCircularTitle(e.target.value)}
-                  placeholder="Circular title..."
-                  className="w-full px-3 py-1.5 rounded-lg border border-surface-200 text-xs"
-                />
-                <input
-                  type="text"
-                  value={circularSummary}
-                  onChange={(e) => setCircularSummary(e.target.value)}
-                  placeholder="Brief summary..."
-                  className="w-full px-3 py-1.5 rounded-lg border border-surface-200 text-xs"
-                />
-                <Button type="submit" size="sm">Publish Circular</Button>
-              </form>
-            )}
             <div className="space-y-2">
               {circulars.length === 0 ? (
                 <p className="text-xs text-surface-400">No circulars published yet.</p>
@@ -306,7 +276,7 @@ export function WorkplacePage() {
       )}
 
       {/* 3. EMPLOYEE DIRECTORY */}
-      {activeTab === 'directory' && (
+      {visibleTabs.some((t) => t.id === 'directory') && activeTab === 'directory' && (
         <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <h3 className="text-sm font-bold text-surface-900">Employee &amp; Intercom Directory ({filteredDirectory.length})</h3>
@@ -332,25 +302,9 @@ export function WorkplacePage() {
       )}
 
       {/* 4. HOLIDAY & SHIFT CALENDAR */}
-      {activeTab === 'holidays' && (
+      {visibleTabs.some((t) => t.id === 'holidays') && activeTab === 'holidays' && (
         <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
           <h3 className="text-sm font-bold text-surface-900">Official Holiday &amp; Shift Calendar</h3>
-          {isAdmin && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await api.post('/api/workplace/holidays', holidayForm);
-                setHolidayForm({ date: '', title: '', shiftNote: '' });
-                loadTabData('holidays');
-              }}
-              className="flex flex-wrap gap-2"
-            >
-              <input type="date" required value={holidayForm.date} onChange={(e) => setHolidayForm((p) => ({ ...p, date: e.target.value }))} className="px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
-              <input type="text" required placeholder="Holiday title" value={holidayForm.title} onChange={(e) => setHolidayForm((p) => ({ ...p, title: e.target.value }))} className="px-3 py-1.5 rounded-xl border border-surface-200 text-xs flex-1 min-w-[12rem]" />
-              <input type="text" placeholder="Shift note" value={holidayForm.shiftNote} onChange={(e) => setHolidayForm((p) => ({ ...p, shiftNote: e.target.value }))} className="px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
-              <Button type="submit" size="sm">Add Holiday</Button>
-            </form>
-          )}
           <div className="auto-grid-cards gap-3">
             {holidays.map((h) => (
               <div key={h.id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs">
@@ -364,7 +318,7 @@ export function WorkplacePage() {
       )}
 
       {/* 5. MEETING ROOM BOOKING */}
-      {activeTab === 'meetings' && (
+      {visibleTabs.some((t) => t.id === 'meetings') && activeTab === 'meetings' && (
         <div className="auto-grid-portals gap-6">
           <form
             onSubmit={async (e) => {
@@ -407,7 +361,7 @@ export function WorkplacePage() {
       )}
 
       {/* 6. VEHICLE REQUESTS */}
-      {activeTab === 'vehicles' && (
+      {visibleTabs.some((t) => t.id === 'vehicles') && activeTab === 'vehicles' && (
         <div className="auto-grid-portals gap-6">
           <form
             onSubmit={async (e) => {
@@ -434,18 +388,6 @@ export function WorkplacePage() {
                   <p className="font-bold text-surface-900">{v.destination} ({v.date})</p>
                   <p className="text-surface-500">{v.requesterName} · {v.status}</p>
                 </div>
-                {isAdmin && v.status === 'PENDING' && (
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.patch(`/api/workplace/vehicles/${v.id}`, { status: 'APPROVED' });
-                      loadTabData('vehicles');
-                    }}
-                    className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
-                  >
-                    Approve
-                  </button>
-                )}
               </div>
             ))}
           </div>
@@ -453,25 +395,9 @@ export function WorkplacePage() {
       )}
 
       {/* 7. IT ASSET INVENTORY */}
-      {activeTab === 'assets' && (
+      {visibleTabs.some((t) => t.id === 'assets') && activeTab === 'assets' && (
         <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
           <h3 className="text-sm font-bold text-surface-900">IT Asset &amp; Hardware Inventory ({assets.length})</h3>
-          {isAdmin && (
-            <form
-              onSubmit={async (e) => {
-                e.preventDefault();
-                await api.post('/api/workplace/assets', assetForm);
-                setAssetForm({ assetTag: '', type: 'Desktop PC', model: '', assignedTo: '', department: '', warrantyExpiry: '' });
-                loadTabData('assets');
-              }}
-              className="flex flex-wrap gap-2"
-            >
-              <input type="text" required placeholder="Asset Tag (e.g. RBP-PC-01)" value={assetForm.assetTag} onChange={(e) => setAssetForm((p) => ({ ...p, assetTag: e.target.value }))} className="px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
-              <input type="text" placeholder="Model" value={assetForm.model} onChange={(e) => setAssetForm((p) => ({ ...p, model: e.target.value }))} className="px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
-              <input type="text" placeholder="Assigned To" value={assetForm.assignedTo} onChange={(e) => setAssetForm((p) => ({ ...p, assignedTo: e.target.value }))} className="px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
-              <Button type="submit" size="sm">Add Asset</Button>
-            </form>
-          )}
           <div className="auto-grid-cards gap-3">
             {assets.map((a) => (
               <div key={a.id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs">
@@ -484,47 +410,22 @@ export function WorkplacePage() {
       )}
 
       {/* 8. ACCESS REQUESTS */}
-      {activeTab === 'access' && (
+      {visibleTabs.some((t) => t.id === 'access') && activeTab === 'access' && (
         <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-3">
-          <h3 className="text-sm font-bold text-surface-900">Portal Access Requests ({accessRequests.length})</h3>
+          <h3 className="text-sm font-bold text-surface-900">My Portal Access Requests ({accessRequests.length})</h3>
           {accessRequests.length === 0 ? <p className="text-xs text-surface-400">No access requests found.</p> : accessRequests.map((r) => (
             <div key={r.id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs flex flex-wrap items-center justify-between gap-3">
               <div>
                 <p className="font-bold text-surface-900">{r.displayName} (@{r.username}) → {r.portalName}</p>
                 <p className="text-surface-500">Reason: {r.reason} · Status: <strong>{r.status}</strong></p>
               </div>
-              {isAdmin && r.status === 'PENDING' && (
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.post(`/api/workplace/access-requests/${r.id}/decide`, { decision: 'APPROVED' });
-                      showToast('Approved and granted access!', 'success');
-                      loadTabData('access');
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-semibold"
-                  >
-                    <CheckCircle2 className="w-3.5 h-3.5" /> Approve
-                  </button>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      await api.post(`/api/workplace/access-requests/${r.id}/decide`, { decision: 'REJECTED' });
-                      loadTabData('access');
-                    }}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-rose-600 text-white font-semibold"
-                  >
-                    <XCircle className="w-3.5 h-3.5" /> Reject
-                  </button>
-                </div>
-              )}
             </div>
           ))}
         </div>
       )}
 
       {/* 9. SUGGESTION BOX */}
-      {activeTab === 'suggestions' && (
+      {visibleTabs.some((t) => t.id === 'suggestions') && activeTab === 'suggestions' && (
         <div className="auto-grid-portals gap-6">
           <form
             onSubmit={async (e) => {

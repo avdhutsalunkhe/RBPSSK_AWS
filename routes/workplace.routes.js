@@ -74,17 +74,31 @@ module.exports = function createWorkplaceRoutes(deps) {
 
   router.use(requireAuth, requireWorkplaceAccess);
 
+  const requireSection = (sectionKey) => (req, res, next) => {
+    if (req.user.role === 'superadmin') return next();
+    const sections = req.user.workplaceSections;
+    if (Array.isArray(sections)) {
+      if (sections.includes(sectionKey)) return next();
+      return res.status(403).json({ error: `Access to "${sectionKey}" section is restricted` });
+    }
+    if (sectionKey === 'assets') {
+      const isItOrAdmin = req.user.role === 'admin' || String(req.user.department || '').trim().toUpperCase() === 'IT';
+      if (!isItOrAdmin) return res.status(403).json({ error: 'IT Assets section is restricted to Admin / IT' });
+    }
+    return next();
+  };
+
   // ==========================================
   // 1. SELF-SERVICE PORTAL ACCESS REQUESTS + TIME-BOUND EXPIRY
   // ==========================================
-  router.get('/access-requests', requireAuth, async (req, res) => {
+  router.get('/access-requests', requireSection('access'), async (req, res) => {
     const list = await readJsonFile(FILES.accessRequests, []);
     const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
     const filtered = isAdminUser ? list : list.filter((r) => r.userId === req.user.id);
     res.json({ requests: filtered });
   });
 
-  router.post('/access-requests', requireAuth, async (req, res) => {
+  router.post('/access-requests', requireSection('access'), async (req, res) => {
     const { portalId, reason, durationDays } = req.body || {};
     if (!portalId) return res.status(400).json({ error: 'portalId is required' });
 
@@ -157,13 +171,13 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 2. IT HELPDESK TICKETS
   // ==========================================
-  router.get('/tickets', requireAuth, async (req, res) => {
+  router.get('/tickets', requireSection('tickets'), async (req, res) => {
     const list = await readJsonFile(FILES.tickets, []);
     const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
     res.json({ tickets: isAdminUser ? list : list.filter((t) => t.userId === req.user.id) });
   });
 
-  router.post('/tickets', requireAuth, async (req, res) => {
+  router.post('/tickets', requireSection('tickets'), async (req, res) => {
     const { subject, category = 'Portal Access', priority = 'Medium', description = '' } = req.body || {};
     if (!subject) return res.status(400).json({ error: 'Subject is required' });
     const list = await readJsonFile(FILES.tickets, []);
@@ -201,7 +215,7 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 3. CIRCULARS & COMPANY FORMS / SOPS
   // ==========================================
-  router.get('/circulars', requireAuth, async (req, res) => {
+  router.get('/circulars', requireSection('circulars'), async (req, res) => {
     const list = await readJsonFile(FILES.circulars, []);
     res.json({ circulars: list });
   });
@@ -275,7 +289,7 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 4. EMPLOYEE DIRECTORY & CELEBRATIONS (Birthdays / Anniversaries)
   // ==========================================
-  router.get('/directory', requireAuth, async (req, res) => {
+  router.get('/directory', requireSection('directory'), async (req, res) => {
     const users = await readJsonFile(USERS_FILE, []);
     const directory = users
       .filter((u) => u.isActive !== false)
@@ -312,14 +326,7 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 5. IT ASSET INVENTORY (Restricted to Admin / SuperAdmin / IT Dept)
   // ==========================================
-  router.get('/assets', requireAuth, async (req, res) => {
-    const isAllowed =
-      req.user.role === 'admin' ||
-      req.user.role === 'superadmin' ||
-      String(req.user.department || '').trim().toUpperCase() === 'IT';
-    if (!isAllowed) {
-      return res.status(403).json({ error: 'IT Asset Inventory is restricted to IT / Admin roles' });
-    }
+  router.get('/assets', requireSection('assets'), async (req, res) => {
     const list = await readJsonFile(FILES.assets, []);
     res.json({ assets: list });
   });
@@ -362,7 +369,7 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 6. HOLIDAY & SHIFT CALENDAR
   // ==========================================
-  router.get('/holidays', requireAuth, async (req, res) => {
+  router.get('/holidays', requireSection('holidays'), async (req, res) => {
     const defaults = [
       { id: 'hol-1', date: '2026-01-26', title: 'Republic Day', type: 'Public Holiday', shiftNote: 'General Shift Closed' },
       { id: 'hol-2', date: '2026-05-01', title: 'Maharashtra Day', type: 'Public Holiday', shiftNote: 'All Units Closed' },
@@ -385,12 +392,12 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 7. MEETING ROOM BOOKING (With Conflict Detection)
   // ==========================================
-  router.get('/meetings', requireAuth, async (req, res) => {
+  router.get('/meetings', requireSection('meetings'), async (req, res) => {
     const list = await readJsonFile(FILES.meetings, []);
     res.json({ bookings: list });
   });
 
-  router.post('/meetings', requireAuth, async (req, res) => {
+  router.post('/meetings', requireSection('meetings'), async (req, res) => {
     const { room = 'Main Boardroom', date, startTime, endTime, purpose = '' } = req.body || {};
     if (!date || !startTime || !endTime) return res.status(400).json({ error: 'Date, startTime, and endTime are required' });
     if (startTime >= endTime) return res.status(400).json({ error: 'End time must be after start time' });
@@ -424,13 +431,13 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 8. VEHICLE REQUEST & DISPATCH
   // ==========================================
-  router.get('/vehicles', requireAuth, async (req, res) => {
+  router.get('/vehicles', requireSection('vehicles'), async (req, res) => {
     const list = await readJsonFile(FILES.vehicles, []);
     const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
     res.json({ requests: isAdminUser ? list : list.filter((v) => v.userId === req.user.id) });
   });
 
-  router.post('/vehicles', requireAuth, async (req, res) => {
+  router.post('/vehicles', requireSection('vehicles'), async (req, res) => {
     const { date, destination, purpose = '', passengers = 1 } = req.body || {};
     if (!date || !destination) return res.status(400).json({ error: 'Date and destination are required' });
     const list = await readJsonFile(FILES.vehicles, []);
@@ -468,13 +475,13 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 9. EMPLOYEE SUGGESTION BOX
   // ==========================================
-  router.get('/suggestions', requireAuth, async (req, res) => {
+  router.get('/suggestions', requireSection('suggestions'), async (req, res) => {
     const list = await readJsonFile(FILES.suggestions, []);
     const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
     res.json({ suggestions: isAdminUser ? list : list.filter((s) => s.userId === req.user.id) });
   });
 
-  router.post('/suggestions', requireAuth, async (req, res) => {
+  router.post('/suggestions', requireSection('suggestions'), async (req, res) => {
     const { category = 'General', message, anonymous = false } = req.body || {};
     if (!message) return res.status(400).json({ error: 'Message is required' });
     const list = await readJsonFile(FILES.suggestions, []);

@@ -11,8 +11,21 @@ export function AdminPermissionsPage() {
   const [portals, setPortals] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [userPermissions, setUserPermissions] = useState([]);
+  const WORKPLACE_SECTION_OPTIONS = [
+    { key: 'tickets', label: 'IT Helpdesk' },
+    { key: 'circulars', label: 'Circulars & Forms' },
+    { key: 'directory', label: 'Directory' },
+    { key: 'holidays', label: 'Holidays & Shifts' },
+    { key: 'meetings', label: 'Meeting Rooms' },
+    { key: 'vehicles', label: 'Vehicle Requests' },
+    { key: 'assets', label: 'IT Assets (IT/Admin)' },
+    { key: 'access', label: 'Access Requests' },
+    { key: 'suggestions', label: 'Suggestion Box' },
+  ];
+
   const [canAccessTools, setCanAccessTools] = useState(false);
   const [canAccessWorkplace, setCanAccessWorkplace] = useState(true);
+  const [workplaceSections, setWorkplaceSections] = useState(['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [userSearch, setUserSearch] = useState('');
@@ -49,11 +62,17 @@ export function AdminPermissionsPage() {
         setUserPermissions(Array.isArray(data.portalIds) ? data.portalIds : []);
         setCanAccessTools(data.canAccessTools === true);
         setCanAccessWorkplace(data.canAccessWorkplace !== false);
+        setWorkplaceSections(
+          Array.isArray(data.workplaceSections)
+            ? data.workplaceSections
+            : ['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']
+        );
       })
       .catch(() => {
         setUserPermissions([]);
         setCanAccessTools(false);
         setCanAccessWorkplace(true);
+        setWorkplaceSections(['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']);
       });
   };
 
@@ -127,16 +146,24 @@ export function AdminPermissionsPage() {
     );
   };
 
+  const handleToggleWorkplaceSection = (key) => {
+    setWorkplaceSections((prev) =>
+      prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]
+    );
+  };
+
   const handleSelectAll = () => {
     setUserPermissions(portals.map((p) => p.id));
     setCanAccessTools(true);
     setCanAccessWorkplace(true);
+    setWorkplaceSections(WORKPLACE_SECTION_OPTIONS.map((o) => o.key));
   };
 
   const handleClearAll = () => {
     setUserPermissions([]);
     setCanAccessTools(false);
     setCanAccessWorkplace(false);
+    setWorkplaceSections([]);
   };
 
   const handleSave = async () => {
@@ -146,6 +173,7 @@ export function AdminPermissionsPage() {
         portalIds: userPermissions,
         canAccessTools,
         canAccessWorkplace,
+        workplaceSections,
       });
       showToast('Portal and module permissions updated successfully!', 'success');
     } catch (err) {
@@ -375,6 +403,36 @@ export function AdminPermissionsPage() {
               <Badge variant={canAccessWorkplace ? 'purple' : 'neutral'} size="sm">
                 {canAccessWorkplace ? 'Allowed' : 'Locked'}
               </Badge>
+            </div>
+          </div>
+        )}
+
+        {!loading && canAccessWorkplace && (
+          <div className="mt-4 pt-4 border-t border-surface-100 space-y-2">
+            <p className="text-xs font-bold text-surface-800">
+              Workplace Hub — Per-Section Access Control
+            </p>
+            <p className="text-[0.6875rem] text-surface-400">
+              Choose which individual sections this user can see on /workplace.
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {WORKPLACE_SECTION_OPTIONS.map((sec) => {
+                const enabled = workplaceSections.includes(sec.key);
+                return (
+                  <button
+                    key={sec.key}
+                    type="button"
+                    onClick={() => handleToggleWorkplaceSection(sec.key)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                      enabled
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-soft-sm'
+                        : 'bg-surface-50 text-surface-600 border-surface-200 hover:bg-surface-100'
+                    }`}
+                  >
+                    {sec.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

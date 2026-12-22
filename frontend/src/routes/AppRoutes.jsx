@@ -25,6 +25,7 @@ import { AdminPortalsPage } from '../pages/admin/AdminPortalsPage';
 import { AdminUsersPage } from '../pages/admin/AdminUsersPage';
 import { AdminPermissionsPage } from '../pages/admin/AdminPermissionsPage';
 import { AdminPersonalLinksPage } from '../pages/admin/AdminPersonalLinksPage';
+import { AdminWorkplacePage } from '../pages/admin/AdminWorkplacePage';
 import { AdminAuditPage } from '../pages/admin/AdminAuditPage';
 import { AdminEmailBuilderPage } from '../pages/admin/AdminEmailBuilderPage';
 import { AdminPortalDetailPage } from '../pages/admin/AdminPortalDetailPage';
@@ -68,6 +69,7 @@ export function AppRoutes() {
               <Route path="users" element={<AdminUsersPage />} />
               <Route path="permissions" element={<AdminPermissionsPage />} />
               <Route path="personal-links" element={<AdminPersonalLinksPage />} />
+              <Route path="workplace" element={<AdminWorkplacePage />} />
               <Route path="email-builder" element={<AdminEmailBuilderPage />} />
               <Route path="audit" element={<AdminAuditPage />} />
             </Route>
