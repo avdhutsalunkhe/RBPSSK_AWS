@@ -30,7 +30,6 @@ const authenticator = {
 const qrcode = require('qrcode');
 const { v4: uuidv4 } = require('uuid');
 const backupService = require('./lib/backup_service');
-const crushingDb = require('./lib/crushing_db');
 const db = require('./lib/mongo_db');
 
 // ==========================================
@@ -938,7 +937,6 @@ const apiDeps = {
   bannerUpload,
   excelUpload,
   backupService,
-  crushingDb,
   db
 };
 
@@ -1195,14 +1193,6 @@ if (process.argv.includes('--init-admin')) {
     if (FRONTEND_URL) {
       console.log(`[ENV] Frontend URL: ${FRONTEND_URL}`);
     }
-
-    // Start automated daily crushing email notification scheduler
-    try {
-      const emailScheduler = require('./lib/crushing_email_scheduler');
-      emailScheduler.startScheduler();
-    } catch (schedErr) {
-      console.warn('[SCHEDULER] Failed to start email scheduler:', schedErr.message);
-    }
   });
 
   server.on('error', (err) => {
@@ -1238,6 +1228,5 @@ module.exports = {
   ARGON2_OPTIONS,
   withFileLock,
   backupService,
-  crushingDb,
   db
 };

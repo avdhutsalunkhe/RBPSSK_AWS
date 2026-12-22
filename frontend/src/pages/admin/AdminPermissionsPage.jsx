@@ -11,13 +11,7 @@ export function AdminPermissionsPage() {
   const [portals, setPortals] = useState([]);
   const [selectedUserId, setSelectedUserId] = useState('');
   const [userPermissions, setUserPermissions] = useState([]);
-  const [canAccessCrushing, setCanAccessCrushing] = useState(false);
-  const [canAccessAttendance, setCanAccessAttendance] = useState(false);
   const [canAccessTools, setCanAccessTools] = useState(false);
-  const [canAccessCentralPortal, setCanAccessCentralPortal] = useState(false);
-  const [canUploadProduction, setCanUploadProduction] = useState(false);
-  const [assignedUnit, setAssignedUnit] = useState('');
-  const [assignedStreams, setAssignedStreams] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [userSearch, setUserSearch] = useState('');
@@ -26,19 +20,6 @@ export function AdminPermissionsPage() {
   const [downloadingSample, setDownloadingSample] = useState(false);
   const [importResult, setImportResult] = useState(null);
   const fileInputRef = useRef(null);
-
-  const STREAM_SCOPE_OPTIONS = [
-    { key: 'sugar', label: 'Sugar' },
-    { key: 'cogeneration', label: 'Cogeneration' },
-    { key: 'distillery_ena', label: 'ENA' },
-    { key: 'distillery_ethanol', label: 'Ethanol' },
-  ];
-
-  const handleToggleStream = (streamKey) => {
-    setAssignedStreams((prev) =>
-      prev.includes(streamKey) ? prev.filter((k) => k !== streamKey) : [...prev, streamKey]
-    );
-  };
 
   useEffect(() => {
     setLoading(true);
@@ -65,23 +46,11 @@ export function AdminPermissionsPage() {
       .get(`/api/admin/permissions/${userId}`)
       .then((data) => {
         setUserPermissions(Array.isArray(data.portalIds) ? data.portalIds : []);
-        setCanAccessCrushing(data.canAccessCrushing === true);
-        setCanAccessAttendance(data.canAccessAttendance === true);
         setCanAccessTools(data.canAccessTools === true);
-        setCanAccessCentralPortal(data.canAccessCentralPortal === true);
-        setCanUploadProduction(data.canUploadProduction === true);
-        setAssignedUnit(data.assignedUnit || '');
-        setAssignedStreams(Array.isArray(data.assignedStreams) ? data.assignedStreams : []);
       })
       .catch(() => {
         setUserPermissions([]);
-        setCanAccessCrushing(false);
-        setCanAccessAttendance(false);
         setCanAccessTools(false);
-        setCanAccessCentralPortal(false);
-        setCanUploadProduction(false);
-        setAssignedUnit('');
-        setAssignedStreams([]);
       });
   };
 
@@ -157,20 +126,12 @@ export function AdminPermissionsPage() {
 
   const handleSelectAll = () => {
     setUserPermissions(portals.map((p) => p.id));
-    setCanAccessCrushing(true);
-    setCanAccessAttendance(true);
     setCanAccessTools(true);
-    setCanAccessCentralPortal(true);
-    setCanUploadProduction(true);
   };
 
   const handleClearAll = () => {
     setUserPermissions([]);
-    setCanAccessCrushing(false);
-    setCanAccessAttendance(false);
     setCanAccessTools(false);
-    setCanAccessCentralPortal(false);
-    setCanUploadProduction(false);
   };
 
   const handleSave = async () => {
@@ -178,13 +139,7 @@ export function AdminPermissionsPage() {
     try {
       await api.post(`/api/admin/permissions/${selectedUserId}`, {
         portalIds: userPermissions,
-        canAccessCrushing,
-        canAccessAttendance,
         canAccessTools,
-        canAccessCentralPortal,
-        canUploadProduction,
-        assignedUnit,
-        assignedStreams,
       });
       showToast('Portal and module permissions updated successfully!', 'success');
     } catch (err) {
@@ -351,74 +306,6 @@ export function AdminPermissionsPage() {
         ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
             <div
-              onClick={() => setCanAccessCrushing((prev) => !prev)}
-              className={`p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between select-none ${
-                canAccessCrushing
-                  ? 'bg-brand-50/60 border-brand-300 text-brand-950 shadow-soft-sm'
-                  : 'bg-surface-50/60 border-surface-200 text-surface-600 hover:bg-surface-100'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors ${
-                    canAccessCrushing
-                      ? 'bg-brand-600 border-brand-600 text-white'
-                      : 'bg-white border-surface-300'
-                  }`}
-                >
-                  {canAccessCrushing && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </div>
-                <div>
-                  <p className="text-xs font-bold leading-tight flex items-center gap-1.5">
-                    Sugarcane Crushing
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                      Analytics
-                    </span>
-                  </p>
-                  <p className="text-[10px] text-surface-400 font-medium">Production Intelligence (/crushing)</p>
-                </div>
-              </div>
-              <Badge variant={canAccessCrushing ? 'primary' : 'neutral'} size="sm">
-                {canAccessCrushing ? 'Allowed' : 'Locked'}
-              </Badge>
-            </div>
-
-            {/* Biometric Attendance module commented out
-            <div
-              onClick={() => setCanAccessAttendance((prev) => !prev)}
-              className={`p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between select-none ${
-                canAccessAttendance
-                  ? 'bg-brand-50/60 border-brand-300 text-brand-950 shadow-soft-sm'
-                  : 'bg-surface-50/60 border-surface-200 text-surface-600 hover:bg-surface-100'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors ${
-                    canAccessAttendance
-                      ? 'bg-brand-600 border-brand-600 text-white'
-                      : 'bg-white border-surface-300'
-                  }`}
-                >
-                  {canAccessAttendance && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </div>
-                <div>
-                  <p className="text-xs font-bold leading-tight flex items-center gap-1.5">
-                    Biometric Attendance
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                      Bio-Sync
-                    </span>
-                  </p>
-                  <p className="text-[10px] text-surface-400 font-medium">Personal Monthly Calendar (/attendance)</p>
-                </div>
-              </div>
-              <Badge variant={canAccessAttendance ? 'primary' : 'neutral'} size="sm">
-                {canAccessAttendance ? 'Allowed' : 'Locked'}
-              </Badge>
-            </div>
-            */}
-
-            <div
               onClick={() => setCanAccessTools((prev) => !prev)}
               className={`p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between select-none ${
                 canAccessTools
@@ -449,141 +336,6 @@ export function AdminPermissionsPage() {
               <Badge variant={canAccessTools ? 'warning' : 'neutral'} size="sm">
                 {canAccessTools ? 'Allowed' : 'Locked'}
               </Badge>
-            </div>
-
-            <div
-              onClick={() => setCanAccessCentralPortal((prev) => !prev)}
-              className={`p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between select-none ${
-                canAccessCentralPortal
-                  ? 'bg-emerald-50/60 border-emerald-300 text-emerald-950 shadow-soft-sm'
-                  : 'bg-surface-50/60 border-surface-200 text-surface-600 hover:bg-surface-100'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors ${
-                    canAccessCentralPortal
-                      ? 'bg-emerald-600 border-emerald-600 text-white'
-                      : 'bg-white border-surface-300'
-                  }`}
-                >
-                  {canAccessCentralPortal && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </div>
-                <div>
-                  <p className="text-xs font-bold leading-tight flex items-center gap-1.5">
-                    Central Portal
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200">
-                      Divisions
-                    </span>
-                  </p>
-                  <p className="text-[10px] text-surface-400 font-medium">Multi-Division View (/central-portal)</p>
-                </div>
-              </div>
-              <Badge variant={canAccessCentralPortal ? 'success' : 'neutral'} size="sm">
-                {canAccessCentralPortal ? 'Allowed' : 'Locked'}
-              </Badge>
-            </div>
-
-            <div
-              onClick={() => {
-                setCanUploadProduction((prev) => {
-                  const next = !prev;
-                  if (next) setCanAccessCentralPortal(true);
-                  return next;
-                });
-              }}
-              className={`p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between select-none ${
-                canUploadProduction
-                  ? 'bg-indigo-50/60 border-indigo-300 text-indigo-950 shadow-soft-sm'
-                  : 'bg-surface-50/60 border-surface-200 text-surface-600 hover:bg-surface-100'
-              }`}
-            >
-              <div className="flex items-center gap-3">
-                <div
-                  className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors ${
-                    canUploadProduction
-                      ? 'bg-indigo-600 border-indigo-600 text-white'
-                      : 'bg-white border-surface-300'
-                  }`}
-                >
-                  {canUploadProduction && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                </div>
-                <div>
-                  <p className="text-xs font-bold leading-tight flex items-center gap-1.5">
-                    Production Upload
-                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-indigo-50 text-indigo-800 border border-indigo-200">
-                      Excel
-                    </span>
-                  </p>
-                  <p className="text-[10px] text-surface-400 font-medium">Bulk Excel Upload &amp; Manual Entry</p>
-                </div>
-              </div>
-              <Badge variant={canUploadProduction ? 'purple' : 'neutral'} size="sm">
-                {canUploadProduction ? 'Allowed' : 'Locked'}
-              </Badge>
-            </div>
-          </div>
-        )}
-
-        {!loading && (canAccessCentralPortal || canUploadProduction) && (
-          <div className="mt-4 pt-4 border-t border-surface-100 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div>
-                <p className="text-xs font-bold text-surface-800">Unit Scope (Optional Restriction)</p>
-                <p className="text-[11px] text-surface-400">Restrict this user&apos;s Central Portal uploads &amp; view strictly to one factory unit, or leave unrestricted.</p>
-              </div>
-              <select
-                value={assignedUnit}
-                onChange={(e) => setAssignedUnit(e.target.value)}
-                className="text-xs font-bold px-3 py-2 rounded-xl border border-surface-200 bg-surface-50 focus:bg-white focus:outline-none"
-              >
-                <option value="">All Factory Units (Unrestricted)</option>
-                <option value="Unit 1">Unit 1 Only</option>
-                <option value="Unit 2">Unit 2 Only</option>
-                <option value="Unit 3">Unit 3 Only</option>
-                <option value="Unit 4">Unit 4 Only</option>
-              </select>
-            </div>
-
-            <div className="pt-3 border-t border-surface-100 space-y-2">
-              <div className="flex items-center justify-between gap-2">
-                <div>
-                  <p className="text-xs font-bold text-surface-800">
-                    Division / Stream Scope (Optional — Empty = All Streams)
-                  </p>
-                  <p className="text-[11px] text-surface-400">
-                    Assign specific production streams (e.g., Admin 1 fills Sugar/Molasses, Admin 2 fills Ethanol only). SuperAdmin is always unrestricted.
-                  </p>
-                </div>
-                {assignedStreams.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setAssignedStreams([])}
-                    className="text-[11px] font-bold text-rose-600 hover:underline shrink-0"
-                  >
-                    Clear (All Streams)
-                  </button>
-                )}
-              </div>
-              <div className="flex flex-wrap gap-2">
-                {STREAM_SCOPE_OPTIONS.map((opt) => {
-                  const selected = assignedStreams.includes(opt.key);
-                  return (
-                    <button
-                      key={opt.key}
-                      type="button"
-                      onClick={() => handleToggleStream(opt.key)}
-                      className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition-colors ${
-                        selected
-                          ? 'bg-emerald-600 text-white border-emerald-600 shadow-soft-sm'
-                          : 'bg-surface-50 text-surface-700 border-surface-200 hover:bg-surface-100'
-                      }`}
-                    >
-                      {opt.label}
-                    </button>
-                  );
-                })}
-              </div>
             </div>
           </div>
         )}

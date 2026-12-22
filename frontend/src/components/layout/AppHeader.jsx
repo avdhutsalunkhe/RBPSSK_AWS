@@ -33,16 +33,12 @@ export function AppHeader({ onToggleSidebar, headerSearchSlot }) {
   const getPageTitle = (pathname) => {
     if (pathname.startsWith('/dashboard') || pathname === '/') return 'My Portals';
     if (pathname.startsWith('/personal-links')) return 'Personal Links';
-    if (pathname.startsWith('/crushing')) return 'Sugarcane Crushing Analytics';
-    if (pathname.startsWith('/central-portal')) return 'Central Portal — Multi-Division Production';
-    // if (pathname.startsWith('/attendance')) return 'Biometric Attendance Calendar';
     if (pathname.startsWith('/tools')) return 'Enterprise Tools Gateway';
     if (pathname.startsWith('/admin/overview')) return 'Admin Overview';
     if (pathname.startsWith('/admin/portals')) return 'Portals Management';
     if (pathname.startsWith('/admin/users')) return 'User Accounts & Profile Directory';
     if (pathname.startsWith('/admin/permissions')) return 'Access Permissions Matrix';
     if (pathname.startsWith('/admin/personal-links')) return 'User Personal Links Oversight';
-    if (pathname.startsWith('/admin/notifications')) return 'Daily Crushing Notifications';
     if (pathname.startsWith('/admin/email-builder')) return 'Email Template Builder';
     if (pathname.startsWith('/admin/audit')) return 'Security Audit Trail';
     if (pathname.startsWith('/admin')) return 'Admin Control Center';

@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { LayoutGrid, TrendingUp, Sparkles, FolderSearch } from 'lucide-react';
+import { LayoutGrid, Sparkles, FolderSearch } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import { PortalCard } from '../../components/portals/PortalCard';
 import { CredentialModal } from '../../components/vault/CredentialModal';
@@ -16,38 +16,19 @@ export function DashboardPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [activePortalForVault, setActivePortalForVault] = useState(null);
-  const [crushingSummary, setCrushingSummary] = useState({ dailyCrushing: 0, totalCrushing: 0, dailyDate: '' });
-
-  const hasCrushingAccess = user?.canAccessCrushing === true || user?.username === '2668';
 
   // Load user's authorized portals from server
   useEffect(() => {
     setLoading(true);
-    const fetchCrush = hasCrushingAccess
-      ? api.get('/api/crushing/summary').catch(() => null)
-      : Promise.resolve(null);
-
-    Promise.all([
-      api.get('/api/portals').catch(() => ({ portals: [] })),
-      fetchCrush
-    ])
-      .then(([portalRes, crushData]) => {
+    api
+      .get('/api/portals')
+      .catch(() => ({ portals: [] }))
+      .then((portalRes) => {
         const portalList = Array.isArray(portalRes) ? portalRes : (portalRes?.portals || []);
         setPortals(portalList);
-        if (crushData) {
-          const daily = crushData.dailyCrushing ?? crushData.todayCrushing ?? (crushData.kpis ? crushData.kpis.todayCrushing : 0);
-          const total = crushData.totalCrushing ?? (crushData.kpis ? (crushData.kpis.totalCrushing ?? crushData.kpis.currentSeasonCrushing) : 0);
-          const date = crushData.dailyDate ?? crushData.todayDate ?? (crushData.kpis ? crushData.kpis.todayDate : '');
-          setCrushingSummary({
-            ...crushData,
-            dailyCrushing: typeof daily === 'number' ? daily : Number(daily || 0),
-            totalCrushing: typeof total === 'number' ? total : Number(total || 0),
-            dailyDate: date,
-          });
-        }
       })
       .finally(() => setLoading(false));
-  }, [hasCrushingAccess]);
+  }, []);
 
   // Compute unique categories
   const categories = useMemo(() => {
@@ -98,42 +79,6 @@ export function DashboardPage() {
             <p className="text-[10px] uppercase font-bold text-surface-300 tracking-wider">Authorized Portals</p>
             <p className="text-xl sm:text-2xl font-extrabold text-white mt-0.5">{portals.length}</p>
           </div>
-
-          {hasCrushingAccess && (
-            <div
-              onClick={() => navigate('/crushing')}
-              className="bg-brand-600/30 hover:bg-brand-600/40 backdrop-blur-md border border-brand-400/30 px-4 py-3 rounded-2xl text-left cursor-pointer transition-all duration-200 group"
-              title="Click to view full Sugarcane Crushing Analytics"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-1.5">
-                  <p className="text-[10px] uppercase font-bold text-brand-200 tracking-wider">Daily Cane Crushing</p>
-                  <TrendingUp className="w-3.5 h-3.5 text-brand-300 group-hover:translate-x-0.5 transition-transform" />
-                </div>
-                {crushingSummary.dailyDate && (
-                  <span className="text-[9px] font-semibold px-1.5 py-0.5 rounded-full bg-brand-500/25 text-brand-200 border border-brand-400/30">
-                    {new Date(crushingSummary.dailyDate + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' })}
-                  </span>
-                )}
-              </div>
-              <p className="text-xl sm:text-2xl font-extrabold text-brand-100 mt-0.5">
-                {Number(crushingSummary.dailyCrushing ?? crushingSummary.todayCrushing ?? 0).toLocaleString('en-IN', {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })}{' '}
-                <span className="text-xs font-semibold text-brand-200">MT</span>
-              </p>
-              <div className="flex items-center gap-1.5 mt-0.5 text-[10px] text-brand-200/75 font-medium">
-                <span>Season Total:</span>
-                <span className="font-semibold text-brand-100">
-                  {Number(crushingSummary.totalCrushing || crushingSummary.seasonCrushing || 0).toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2,
-                  })} MT
-                </span>
-              </div>
-            </div>
-          )}
         </div>
       </div>
 

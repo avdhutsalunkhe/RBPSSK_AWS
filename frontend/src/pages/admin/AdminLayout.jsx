@@ -7,7 +7,6 @@ import {
   ShieldCheck,
   Bookmark,
   FileText,
-  Mail,
   LayoutTemplate
 } from 'lucide-react';
 
@@ -18,7 +17,6 @@ export function AdminLayout() {
     { to: '/admin/users', label: 'User Accounts', icon: Users },
     { to: '/admin/permissions', label: 'Access Matrix', icon: ShieldCheck },
     { to: '/admin/personal-links', label: 'User Links', icon: Bookmark },
-    { to: '/admin/notifications', label: 'Email Notifications', icon: Mail },
     { to: '/admin/email-builder', label: 'Email Builder', icon: LayoutTemplate },
     { to: '/admin/audit', label: 'Security Audit', icon: FileText },
   ];

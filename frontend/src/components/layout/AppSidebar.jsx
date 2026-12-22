@@ -3,9 +3,6 @@ import { NavLink } from 'react-router-dom';
 import {
   LayoutGrid,
   BookmarkCheck,
-  CalendarCheck,
-  TrendingUp,
-  Factory,
   Wrench,
   ShieldCheck,
   Lock,
@@ -20,11 +17,7 @@ export function AppSidebar({ isOpen, onClose }) {
   const { user, isAdmin } = useAuth();
   const { isVaultUnlocked, remainingSeconds, lockVault } = useVault();
   const isSuperAdmin = user?.role === 'superadmin' || user?.username === '2668';
-  const isHOD = user?.role === 'admin';
-  const hasCrushingAccess = isSuperAdmin || user?.canAccessCrushing === true;
-  const hasAttendanceAccess = isSuperAdmin || (user?.canAccessAttendance !== false && (isHOD || user?.canAccessAttendance === true));
   const hasToolsAccess = isSuperAdmin || user?.canAccessTools === true;
-  const hasCentralPortalAccess = isSuperAdmin || (isHOD && user?.canAccessCentralPortal !== false) || user?.canAccessCentralPortal === true;
 
   const formatSeconds = (sec) => {
     const m = Math.floor(sec / 60);
@@ -94,44 +87,6 @@ export function AppSidebar({ isOpen, onClose }) {
                   <span>Personal Links</span>
                 </div>
               </NavLink>
-
-              {/* Attendance module commented out
-              {hasAttendanceAccess && (
-                <NavLink to="/attendance" onClick={onClose} className={navItemClass}>
-                  <div className="flex items-center gap-3">
-                    <CalendarCheck className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
-                    <span>{isSuperAdmin ? 'Attendance Control' : (isHOD ? 'Attendance Monitor' : 'My Attendance')}</span>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-50 text-rose-700 border border-rose-200">
-                    {isSuperAdmin ? 'All Users' : (isHOD ? 'Department' : 'Private')}
-                  </span>
-                </NavLink>
-              )}
-              */}
-
-              {hasCrushingAccess && (
-                <NavLink to="/crushing" onClick={onClose} className={navItemClass}>
-                  <div className="flex items-center gap-3">
-                    <TrendingUp className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
-                    <span>Sugarcane Crushing</span>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-sky-50 text-sky-700 border border-sky-200">
-                    Analytics
-                  </span>
-                </NavLink>
-              )}
-
-              {hasCentralPortalAccess && (
-                <NavLink to="/central-portal" onClick={onClose} className={navItemClass}>
-                  <div className="flex items-center gap-3">
-                    <Factory className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
-                    <span>Central Portal</span>
-                  </div>
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    Divisions
-                  </span>
-                </NavLink>
-              )}
 
               {hasToolsAccess && (
                 <NavLink to="/tools" onClick={onClose} className={navItemClass}>

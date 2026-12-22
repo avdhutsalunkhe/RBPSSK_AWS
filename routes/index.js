@@ -5,13 +5,11 @@ const createVaultRoutes = require('./vault.routes');
 const createPersonalLinksRoutes = require('./personalLinks.routes');
 const createAdminRoutes = require('./admin.routes');
 const createBackupsRoutes = require('./backups.routes');
-const createCrushingRoutes = require('./crushing.routes');
 const createExtensionRoutes = require('./extension.routes');
 const createEmailTemplateRoutes = require('./emailTemplate.routes');
 // const createAttendanceRoutes = require('./attendance.routes');
 const createAnnouncementRoutes = require('./announcement.routes');
 const createToolsRoutes = require('./tools.routes');
-const createCentralPortalRoutes = require('./centralPortal.routes');
 
 /**
  * Main Centralized API Router Aggregator
@@ -46,12 +44,6 @@ module.exports = function createApiRouter(deps) {
   const backupsRouter = createBackupsRoutes(deps);
   router.use('/backups', backupsRouter);
   router.use('/admin/backups', backupsRouter);
-
-  // Sugarcane Crushing Analytics & Power BI KPIs
-  router.use('/crushing', createCrushingRoutes(deps));
-
-  // Central Portal: Multi-Division Production & Excel Bulk Upload
-  router.use('/central-portal', createCentralPortalRoutes(deps));
 
   // Biometric Attendance & Personal Calendar Module (commented out)
   // router.use('/attendance', createAttendanceRoutes(deps));
