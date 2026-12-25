@@ -161,8 +161,8 @@ export function PublicFeedbackPage() {
   const activeStars = hoverRating || rating;
 
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-4 sm:p-6">
-      <div className="w-full max-w-lg bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden">
+    <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center p-[clamp(0.75rem,2vw,1.5rem)]">
+      <div className="w-full max-w-[min(100%,32rem)] bg-white rounded-3xl shadow-xl border border-slate-200/80 overflow-hidden my-auto">
         {/* Top Accent & Language Switcher */}
         <div className="h-2 bg-orange-600 w-full" />
         <div className="px-6 pt-5 pb-3 flex items-center justify-between gap-3 border-b border-slate-100">
@@ -265,7 +265,7 @@ export function PublicFeedbackPage() {
                 <label className="block text-xs font-bold text-slate-700 mb-2">
                   {t.ratingLabel} <span className="text-rose-500">*</span>
                 </label>
-                <div className="flex items-center gap-2 sm:gap-3">
+                <div className="flex flex-wrap items-center gap-1.5 sm:gap-2.5">
                   {[1, 2, 3, 4, 5].map((star) => {
                     const filled = star <= activeStars;
                     return (
@@ -279,7 +279,7 @@ export function PublicFeedbackPage() {
                         aria-label={`${star} Star`}
                       >
                         <Star
-                          className={`w-9 h-9 sm:w-10 sm:h-10 transition-colors ${
+                          className={`w-[clamp(1.85rem,6vw,2.5rem)] h-[clamp(1.85rem,6vw,2.5rem)] transition-colors ${
                             filled ? 'fill-orange-500 text-orange-500' : 'text-slate-300'
                           }`}
                         />

@@ -201,7 +201,7 @@ export function FeedbackAdminPage() {
               borderRadius: 8
             }]
           },
-          options: { responsive: true, plugins: { legend: { display: false } } }
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
         })
       );
     }
@@ -217,7 +217,7 @@ export function FeedbackAdminPage() {
               backgroundColor: ['#16a34a', '#eab308', '#ef4444']
             }]
           },
-          options: { responsive: true }
+          options: { responsive: true, maintainAspectRatio: false }
         })
       );
     }
@@ -237,7 +237,7 @@ export function FeedbackAdminPage() {
               tension: 0.3
             }]
           },
-          options: { responsive: true }
+          options: { responsive: true, maintainAspectRatio: false }
         })
       );
     }
@@ -255,7 +255,7 @@ export function FeedbackAdminPage() {
               borderRadius: 8
             }]
           },
-          options: { responsive: true, plugins: { legend: { display: false } } }
+          options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
         })
       );
     }
@@ -453,21 +453,21 @@ export function FeedbackAdminPage() {
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card">
+            <div className="bg-white rounded-3xl p-[clamp(1rem,2vw,1.5rem)] border border-surface-200/80 shadow-card min-w-0">
               <h3 className="text-sm font-bold text-surface-900 mb-3">Rating Distribution (1–5★)</h3>
-              <canvas ref={ratingChartRef} />
+              <div className="relative w-full h-[clamp(13rem,28vh,18rem)]"><canvas ref={ratingChartRef} /></div>
             </div>
-            <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card">
+            <div className="bg-white rounded-3xl p-[clamp(1rem,2vw,1.5rem)] border border-surface-200/80 shadow-card min-w-0">
               <h3 className="text-sm font-bold text-surface-900 mb-3">Sentiment Split (Positive / Neutral / Negative)</h3>
-              <div className="max-w-xs mx-auto"><canvas ref={sentimentChartRef} /></div>
+              <div className="relative w-full max-w-xs mx-auto h-[clamp(13rem,28vh,18rem)]"><canvas ref={sentimentChartRef} /></div>
             </div>
-            <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card">
+            <div className="bg-white rounded-3xl p-[clamp(1rem,2vw,1.5rem)] border border-surface-200/80 shadow-card min-w-0">
               <h3 className="text-sm font-bold text-surface-900 mb-3">Daily Submission Trend</h3>
-              <canvas ref={dailyChartRef} />
+              <div className="relative w-full h-[clamp(13rem,28vh,18rem)]"><canvas ref={dailyChartRef} /></div>
             </div>
-            <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card">
+            <div className="bg-white rounded-3xl p-[clamp(1rem,2vw,1.5rem)] border border-surface-200/80 shadow-card min-w-0">
               <h3 className="text-sm font-bold text-surface-900 mb-3">Form-Wise Comparison</h3>
-              <canvas ref={formChartRef} />
+              <div className="relative w-full h-[clamp(13rem,28vh,18rem)]"><canvas ref={formChartRef} /></div>
             </div>
           </div>
         </div>
@@ -592,7 +592,7 @@ export function FeedbackAdminPage() {
           </div>
 
           {/* Filter Bar */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-2.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5">
             <select
               value={filters.formId}
               onChange={(e) => { const f = { ...filters, formId: e.target.value, page: 1 }; setFilters(f); loadReports(f); }}
@@ -635,9 +635,9 @@ export function FeedbackAdminPage() {
           </div>
 
           {/* Table */}
-          <div className="overflow-x-auto">
+          <div className="w-full max-w-full max-h-[60vh] overflow-auto">
             <table className="w-full text-left text-xs">
-              <thead>
+              <thead className="sticky top-0 bg-white z-10">
                 <tr className="border-b border-surface-200 text-surface-500">
                   <th className="py-2.5 px-2">#</th>
                   <th className="py-2.5 px-2">Form</th>
@@ -792,19 +792,19 @@ export function FeedbackAdminPage() {
 
       {/* QR Preview Modal */}
       {qrPreviewForm && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 text-center relative">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl p-6 max-w-[min(100%,24rem)] w-full max-h-[90vh] overflow-y-auto space-y-4 text-center relative my-auto">
             <button type="button" onClick={() => setQrPreviewForm(null)} className="absolute right-4 top-4 p-1 rounded-lg hover:bg-surface-100">
               <X className="w-5 h-5" />
             </button>
-            <h3 className="text-base font-bold text-surface-900">{qrPreviewForm.title}</h3>
+            <h3 className="text-base font-bold text-surface-900 pr-6">{qrPreviewForm.title}</h3>
             <img
               src={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr?v=${Date.now()}`}
               alt="QR Preview"
-              className="w-64 h-64 mx-auto rounded-2xl border border-surface-200"
+              className="w-[min(100%,15rem)] h-auto aspect-square mx-auto rounded-2xl border border-surface-200"
             />
             <p className="text-xs font-mono text-surface-500 break-all">{qrPreviewForm.publicUrl}</p>
-            <div className="flex justify-center gap-2">
+            <div className="flex flex-wrap justify-center gap-2">
               <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/download`} className="px-4 py-2 rounded-xl bg-surface-900 text-white text-xs font-semibold">
                 Download PNG
               </a>
@@ -818,8 +818,8 @@ export function FeedbackAdminPage() {
 
       {/* Edit Title Modal */}
       {editingForm && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <form onSubmit={handleUpdateTitle} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleUpdateTitle} className="bg-white rounded-3xl p-6 max-w-[min(100%,28rem)] w-full max-h-[90vh] overflow-y-auto space-y-4 my-auto">
             <h3 className="text-base font-bold text-surface-900">Edit Form Title</h3>
             <input
               type="text"
@@ -838,8 +838,8 @@ export function FeedbackAdminPage() {
 
       {/* Full Comment Modal */}
       {noteModal && (
-        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-md w-full space-y-3">
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-white rounded-3xl p-6 max-w-[min(100%,28rem)] w-full max-h-[90vh] overflow-y-auto space-y-3 my-auto">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-bold text-surface-900">{noteModal.customerName} ({noteModal.rating} ★)</h3>
               <button type="button" onClick={() => setNoteModal(null)}><X className="w-4 h-4" /></button>
