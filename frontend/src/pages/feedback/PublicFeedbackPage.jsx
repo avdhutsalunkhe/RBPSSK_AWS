@@ -178,7 +178,6 @@ export function PublicFeedbackPage() {
               {formInfo?.organizationName && (
                 <p className="text-xs font-bold text-orange-600 truncate">{formInfo.organizationName}</p>
               )}
-              <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">{t.subtitle}</p>
             </div>
           </div>
 
@@ -253,8 +252,14 @@ export function PublicFeedbackPage() {
                   type="tel"
                   required
                   inputMode="numeric"
+                  maxLength={10}
+                  minLength={10}
+                  pattern="[6-9][0-9]{9}"
                   value={phoneNumber}
-                  onChange={(e) => setPhoneNumber(e.target.value)}
+                  onChange={(e) => {
+                    const digitsOnly = e.target.value.replace(/\D/g, '').slice(0, 10);
+                    setPhoneNumber(digitsOnly);
+                  }}
                   placeholder={t.phonePlaceholder}
                   className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm text-slate-900 focus:outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100"
                 />
