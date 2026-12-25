@@ -1030,6 +1030,34 @@ app.get('/api/health', async (req, res) => {
   res.json({ status: 'ok', env: NODE_ENV, uptime: Math.floor(process.uptime()), db: dbStatus });
 });
 
+// Public Contact Inquiry Endpoint for Landing Page SEO Contact Form
+app.post('/api/public/contact', globalApiLimiter, async (req, res) => {
+  try {
+    const { name, email, phone, subject, message } = req.body || {};
+    if (!name || !message) {
+      return res.status(400).json({ error: 'Name and message are required.' });
+    }
+    const inquiry = {
+      name: String(name).trim().slice(0, 120),
+      email: String(email || '').trim().slice(0, 120),
+      phone: String(phone || '').trim().slice(0, 25),
+      subject: String(subject || 'General Inquiry').trim().slice(0, 160),
+      message: String(message).trim().slice(0, 2000),
+      ip: req.ip,
+      createdAt: new Date()
+    };
+    try {
+      const mongoDb = await db.getDb();
+      if (mongoDb) {
+        await mongoDb.collection('public_contact_inquiries').insertOne(inquiry);
+      }
+    } catch {}
+    res.status(201).json({ success: true, message: 'Thank you! Your inquiry has been received.' });
+  } catch (err) {
+    res.status(500).json({ error: 'Failed to submit inquiry' });
+  }
+});
+
 // 404 handler for unmatched API routes
 app.use('/api', (req, res) => {
   res.status(404).json({ error: 'API endpoint not found' });
