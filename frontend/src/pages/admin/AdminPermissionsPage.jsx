@@ -24,6 +24,7 @@ export function AdminPermissionsPage() {
   ];
 
   const [canAccessTools, setCanAccessTools] = useState(false);
+  const [feedbackModuleAccess, setFeedbackModuleAccess] = useState(false);
   const [canAccessWorkplace, setCanAccessWorkplace] = useState(true);
   const [workplaceSections, setWorkplaceSections] = useState(['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']);
   const [loading, setLoading] = useState(true);
@@ -61,6 +62,7 @@ export function AdminPermissionsPage() {
       .then((data) => {
         setUserPermissions(Array.isArray(data.portalIds) ? data.portalIds : []);
         setCanAccessTools(data.canAccessTools === true);
+        setFeedbackModuleAccess(data.feedbackModuleAccess === true);
         setCanAccessWorkplace(data.canAccessWorkplace !== false);
         setWorkplaceSections(
           Array.isArray(data.workplaceSections)
@@ -71,6 +73,7 @@ export function AdminPermissionsPage() {
       .catch(() => {
         setUserPermissions([]);
         setCanAccessTools(false);
+        setFeedbackModuleAccess(false);
         setCanAccessWorkplace(true);
         setWorkplaceSections(['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']);
       });
@@ -155,6 +158,7 @@ export function AdminPermissionsPage() {
   const handleSelectAll = () => {
     setUserPermissions(portals.map((p) => p.id));
     setCanAccessTools(true);
+    setFeedbackModuleAccess(true);
     setCanAccessWorkplace(true);
     setWorkplaceSections(WORKPLACE_SECTION_OPTIONS.map((o) => o.key));
   };
@@ -162,6 +166,7 @@ export function AdminPermissionsPage() {
   const handleClearAll = () => {
     setUserPermissions([]);
     setCanAccessTools(false);
+    setFeedbackModuleAccess(false);
     setCanAccessWorkplace(false);
     setWorkplaceSections([]);
   };
@@ -172,6 +177,7 @@ export function AdminPermissionsPage() {
       await api.post(`/api/admin/permissions/${selectedUserId}`, {
         portalIds: userPermissions,
         canAccessTools,
+        feedbackModuleAccess,
         canAccessWorkplace,
         workplaceSections,
       });
@@ -369,6 +375,39 @@ export function AdminPermissionsPage() {
               </div>
               <Badge variant={canAccessTools ? 'warning' : 'neutral'} size="sm">
                 {canAccessTools ? 'Allowed' : 'Locked'}
+              </Badge>
+            </div>
+
+            <div
+              onClick={() => setFeedbackModuleAccess((prev) => !prev)}
+              className={`p-3.5 rounded-2xl border transition-all duration-200 cursor-pointer flex items-center justify-between select-none ${
+                feedbackModuleAccess
+                  ? 'bg-orange-50/60 border-orange-300 text-orange-950 shadow-soft-sm'
+                  : 'bg-surface-50/60 border-surface-200 text-surface-600 hover:bg-surface-100'
+              }`}
+            >
+              <div className="flex items-center gap-3">
+                <div
+                  className={`w-5 h-5 rounded-lg border flex items-center justify-center transition-colors ${
+                    feedbackModuleAccess
+                      ? 'bg-orange-600 border-orange-600 text-white'
+                      : 'bg-white border-surface-300'
+                  }`}
+                >
+                  {feedbackModuleAccess && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                </div>
+                <div>
+                  <p className="text-xs font-bold leading-tight flex items-center gap-1.5">
+                    Feedback &amp; QR Module
+                    <span className="text-[9px] font-bold px-1.5 py-0.5 rounded-full bg-orange-50 text-orange-800 border border-orange-200">
+                      QR &amp; Reports
+                    </span>
+                  </p>
+                  <p className="text-[10px] text-surface-400 font-medium">Dynamic QR forms, telemetry &amp; exports</p>
+                </div>
+              </div>
+              <Badge variant={feedbackModuleAccess ? 'warning' : 'neutral'} size="sm">
+                {feedbackModuleAccess ? 'Allowed' : 'Locked'}
               </Badge>
             </div>
 

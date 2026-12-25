@@ -4,6 +4,7 @@ import { RequireAuth } from './RequireAuth';
 import { RequireAdmin } from './RequireAdmin';
 import { RequireToolsAccess } from './RequireToolsAccess';
 import { RequireWorkplaceAccess } from './RequireWorkplaceAccess';
+import { RequireFeedbackAccess } from './RequireFeedbackAccess';
 import { PublicOnly } from './PublicOnly';
 import { AppLayout } from '../components/layout/AppLayout';
 
@@ -14,6 +15,8 @@ import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { PersonalLinksPage } from '../pages/personal-links/PersonalLinksPage';
 import { WorkplacePage } from '../pages/workplace/WorkplacePage';
 import { ToolsPage } from '../pages/tools/ToolsPage';
+import { PublicFeedbackPage } from '../pages/feedback/PublicFeedbackPage';
+import { FeedbackAdminPage } from '../pages/feedback/FeedbackAdminPage';
 import { ExtensionPage } from '../pages/ext/ExtensionPage';
 import { ForbiddenPage } from '../pages/errors/ForbiddenPage';
 import { NotFoundPage } from '../pages/errors/NotFoundPage';
@@ -42,8 +45,9 @@ export function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
       </Route>
 
-      {/* Public Utility */}
+      {/* Public Utility & Public QR Feedback Form (No Login Required) */}
       <Route path="/ext" element={<ExtensionPage />} />
+      <Route path="/form" element={<PublicFeedbackPage />} />
 
       {/* Protected Workspace (Requires valid login & verified MFA) */}
       <Route element={<RequireAuth />}>
@@ -56,6 +60,9 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequireToolsAccess />}>
             <Route path="/tools" element={<ToolsPage />} />
+          </Route>
+          <Route element={<RequireFeedbackAccess />}>
+            <Route path="/feedback" element={<FeedbackAdminPage />} />
           </Route>
           <Route path="/unauthorized" element={<ForbiddenPage />} />
 

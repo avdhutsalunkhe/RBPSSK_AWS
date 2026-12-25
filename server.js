@@ -835,6 +835,7 @@ function sanitizeUser(user) {
     canAccessCrushing: user.canAccessCrushing !== undefined ? Boolean(user.canAccessCrushing) : (user.username === '2668' || user.role === 'superadmin'),
     canAccessAttendance: user.canAccessAttendance !== undefined ? Boolean(user.canAccessAttendance) : (user.username === '2668' || user.role === 'admin' || user.role === 'superadmin'),
     canAccessTools: user.canAccessTools !== undefined ? Boolean(user.canAccessTools) : (user.username === '2668' || user.role === 'superadmin'),
+    feedbackModuleAccess: user.feedbackModuleAccess !== undefined ? Boolean(user.feedbackModuleAccess) : (user.username === '2668' || user.role === 'superadmin'),
     canAccessWorkplace: user.canAccessWorkplace !== undefined ? Boolean(user.canAccessWorkplace) : true,
     workplaceSections: Array.isArray(user.workplaceSections) ? user.workplaceSections : null,
     canAccessCentralPortal: user.canAccessCentralPortal !== undefined ? Boolean(user.canAccessCentralPortal) : (user.username === '2668' || user.role === 'admin' || user.role === 'superadmin'),

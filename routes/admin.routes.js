@@ -895,7 +895,7 @@ module.exports = function createAdminRoutes(deps) {
 
   const handleUpdatePermissions = async (req, res) => {
     const userId = req.params.id;
-    const { portalIds, canAccessCrushing, canAccessAttendance, canAccessTools, canAccessWorkplace, workplaceSections, canAccessCentralPortal, canUploadProduction, assignedUnit, assignedStreams } = req.body;
+    const { portalIds, canAccessCrushing, canAccessAttendance, canAccessTools, feedbackModuleAccess, canAccessWorkplace, workplaceSections, canAccessCentralPortal, canUploadProduction, assignedUnit, assignedStreams } = req.body;
 
     if (!Array.isArray(portalIds)) {
       return res.status(400).json({ error: 'portalIds must be an array' });
@@ -904,6 +904,7 @@ module.exports = function createAdminRoutes(deps) {
     const hasCrushing = canAccessCrushing !== undefined ? Boolean(canAccessCrushing) : false;
     const hasAttendance = canAccessAttendance !== undefined ? Boolean(canAccessAttendance) : false;
     const hasTools = canAccessTools !== undefined ? Boolean(canAccessTools) : false;
+    const hasFeedbackModule = feedbackModuleAccess !== undefined ? Boolean(feedbackModuleAccess) : false;
     const hasWorkplace = canAccessWorkplace !== undefined ? Boolean(canAccessWorkplace) : true;
     const cleanWorkplaceSections = Array.isArray(workplaceSections)
       ? workplaceSections.map(s => String(s).trim()).filter(Boolean)
@@ -923,6 +924,7 @@ module.exports = function createAdminRoutes(deps) {
         canAccessCrushing: hasCrushing,
         canAccessAttendance: hasAttendance,
         canAccessTools: hasTools,
+        feedbackModuleAccess: hasFeedbackModule,
         canAccessWorkplace: hasWorkplace,
         ...(cleanWorkplaceSections !== undefined ? { workplaceSections: cleanWorkplaceSections } : {}),
         canAccessCentralPortal: hasCentralPortal,
@@ -944,6 +946,7 @@ module.exports = function createAdminRoutes(deps) {
       targetUser.canAccessCrushing = hasCrushing;
       targetUser.canAccessAttendance = hasAttendance;
       targetUser.canAccessTools = hasTools;
+      targetUser.feedbackModuleAccess = hasFeedbackModule;
       targetUser.canAccessWorkplace = hasWorkplace;
       if (cleanWorkplaceSections !== undefined) targetUser.workplaceSections = cleanWorkplaceSections;
       targetUser.canAccessCentralPortal = hasCentralPortal;
@@ -979,6 +982,7 @@ module.exports = function createAdminRoutes(deps) {
       canAccessCrushing: hasCrushing,
       canAccessAttendance: hasAttendance,
       canAccessTools: hasTools,
+      feedbackModuleAccess: hasFeedbackModule,
       canAccessWorkplace: hasWorkplace,
       workplaceSections: targetUser?.workplaceSections || null,
       canAccessCentralPortal: hasCentralPortal,
@@ -994,6 +998,7 @@ module.exports = function createAdminRoutes(deps) {
     let canAccessCrushing = false;
     let canAccessAttendance = false;
     let canAccessTools = false;
+    let feedbackModuleAccess = false;
     let canAccessWorkplace = true;
     let workplaceSections = null;
     let canAccessCentralPortal = false;
@@ -1038,6 +1043,12 @@ module.exports = function createAdminRoutes(deps) {
         canAccessTools = true;
       }
 
+      if (targetUser && targetUser.feedbackModuleAccess !== undefined) {
+        feedbackModuleAccess = Boolean(targetUser.feedbackModuleAccess);
+      } else if (targetUser && (targetUser.username === '2668' || targetUser.role === 'superadmin')) {
+        feedbackModuleAccess = true;
+      }
+
       if (targetUser && targetUser.canAccessWorkplace !== undefined) {
         canAccessWorkplace = Boolean(targetUser.canAccessWorkplace);
       }
@@ -1066,6 +1077,7 @@ module.exports = function createAdminRoutes(deps) {
       canAccessCrushing,
       canAccessAttendance,
       canAccessTools,
+      feedbackModuleAccess,
       canAccessWorkplace,
       workplaceSections,
       canAccessCentralPortal,

@@ -12,6 +12,7 @@ const createAnnouncementRoutes = require('./announcement.routes');
 const createToolsRoutes = require('./tools.routes');
 const createFeaturesRoutes = require('./features.routes');
 const createWorkplaceRoutes = require('./workplace.routes');
+const createFeedbackModule = require('./feedback.routes');
 
 /**
  * Main Centralized API Router Aggregator
@@ -61,6 +62,11 @@ module.exports = function createApiRouter(deps) {
 
   // Workplace Operations Hub (Tickets, Circulars, Directory, Assets, Holidays, Meetings, Vehicles)
   router.use('/workplace', createWorkplaceRoutes(deps));
+
+  // Dynamic QR-Based Feedback & Reporting Module
+  const feedbackModule = createFeedbackModule(deps);
+  router.use('/public/feedback', feedbackModule.publicRouter);
+  router.use('/feedback', feedbackModule.protectedRouter);
 
   // Chrome Browser Extension Autofill
   router.use('/extension', createExtensionRoutes(deps));

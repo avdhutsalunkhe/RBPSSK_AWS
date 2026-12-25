@@ -5,6 +5,7 @@ import {
   BookmarkCheck,
   Briefcase,
   Wrench,
+  QrCode,
   ShieldCheck,
   Lock,
   Unlock,
@@ -28,6 +29,7 @@ export function AppSidebar({ isOpen, onClose }) {
   const isSuperAdmin = user?.role === 'superadmin' || user?.username === '2668';
   const isPrivileged = isSuperAdmin || user?.role === 'admin';
   const hasToolsAccess = isSuperAdmin || user?.canAccessTools === true;
+  const hasFeedbackAccess = isSuperAdmin || user?.feedbackModuleAccess === true;
   const hasWorkplaceAccess = isPrivileged || user?.canAccessWorkplace !== false;
 
   const formatSeconds = (sec) => {
@@ -119,6 +121,18 @@ export function AppSidebar({ isOpen, onClose }) {
                   </div>
                   <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
                     Utility
+                  </span>
+                </NavLink>
+              )}
+
+              {hasFeedbackAccess && (
+                <NavLink to="/feedback" onClick={onClose} className={navItemClass}>
+                  <div className="flex items-center gap-3">
+                    <QrCode className="w-4 h-4 text-surface-500 group-hover:text-orange-600 transition-colors" />
+                    <span>{lang === 'mr' ? 'QR अभिप्राय' : 'Feedback & QR'}</span>
+                  </div>
+                  <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
+                    QR
                   </span>
                 </NavLink>
               )}
