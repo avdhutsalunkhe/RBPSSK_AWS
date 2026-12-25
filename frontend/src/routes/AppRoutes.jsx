@@ -16,7 +16,9 @@ import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { PersonalLinksPage } from '../pages/personal-links/PersonalLinksPage';
 import { WorkplacePage } from '../pages/workplace/WorkplacePage';
 import { ToolsPage } from '../pages/tools/ToolsPage';
-import { VehicleManagementPage } from '../pages/vehicles/VehicleManagementPage';
+import { VehicleUserPage } from '../pages/vehicles/VehicleUserPage';
+import { VehicleGmaPage } from '../pages/vehicles/VehicleGmaPage';
+import { VehicleViPage } from '../pages/vehicles/VehicleViPage';
 import { PublicFeedbackPage } from '../pages/feedback/PublicFeedbackPage';
 import { FeedbackAdminPage } from '../pages/feedback/FeedbackAdminPage';
 import { ExtensionPage } from '../pages/ext/ExtensionPage';
@@ -60,8 +62,14 @@ export function AppRoutes() {
           <Route element={<RequireWorkplaceAccess />}>
             <Route path="/workplace" element={<WorkplacePage />} />
           </Route>
-          <Route element={<RequireVehicleAccess />}>
-            <Route path="/vehicles" element={<VehicleManagementPage />} />
+          <Route element={<RequireVehicleAccess role="user" />}>
+            <Route path="/vehicles/book" element={<VehicleUserPage />} />
+          </Route>
+          <Route element={<RequireVehicleAccess role="gma" />}>
+            <Route path="/vehicles/gma" element={<VehicleGmaPage />} />
+          </Route>
+          <Route element={<RequireVehicleAccess role="vi" />}>
+            <Route path="/vehicles/vi" element={<VehicleViPage />} />
           </Route>
           <Route element={<RequireToolsAccess />}>
             <Route path="/tools" element={<ToolsPage />} />

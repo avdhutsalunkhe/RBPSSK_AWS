@@ -2,7 +2,7 @@ import React from 'react';
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 
-export function RequireVehicleAccess() {
+export function RequireVehicleAccess({ role }) {
   const { user, loading } = useAuth();
 
   if (loading) {
@@ -14,7 +14,11 @@ export function RequireVehicleAccess() {
   }
 
   const isSuperAdmin = user?.role === 'superadmin' || user?.username === '2668';
-  const hasAccess = isSuperAdmin || (Array.isArray(user?.vehicleRoles) ? user.vehicleRoles.length > 0 : true);
+  const roles = isSuperAdmin
+    ? ['user', 'gma', 'vi']
+    : (Array.isArray(user?.vehicleRoles) ? user.vehicleRoles : (user?.role === 'admin' ? ['user', 'gma', 'vi'] : ['user']));
+
+  const hasAccess = role ? roles.includes(role) : roles.length > 0;
 
   if (!hasAccess) {
     return <Navigate to="/unauthorized" replace />;

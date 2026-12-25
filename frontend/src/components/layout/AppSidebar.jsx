@@ -31,7 +31,12 @@ export function AppSidebar({ isOpen, onClose }) {
   const hasToolsAccess = isSuperAdmin || user?.canAccessTools === true;
   const hasFeedbackAccess = isSuperAdmin || user?.feedbackModuleAccess === true;
   const hasWorkplaceAccess = isSuperAdmin || user?.canAccessWorkplace !== false;
-  const hasVehicleAccess = isSuperAdmin || (Array.isArray(user?.vehicleRoles) ? user.vehicleRoles.length > 0 : true);
+  const vehicleRoles = isSuperAdmin
+    ? ['user', 'gma', 'vi']
+    : (Array.isArray(user?.vehicleRoles) ? user.vehicleRoles : (user?.role === 'admin' ? ['user', 'gma', 'vi'] : ['user']));
+  const hasVehicleUser = vehicleRoles.includes('user');
+  const hasVehicleGma = vehicleRoles.includes('gma');
+  const hasVehicleVi = vehicleRoles.includes('vi');
 
   const formatSeconds = (sec) => {
     const m = Math.floor(sec / 60);
@@ -111,11 +116,29 @@ export function AppSidebar({ isOpen, onClose }) {
                 </NavLink>
               )}
 
-              {hasVehicleAccess && (
-                <NavLink to="/vehicles" onClick={onClose} className={navItemClass}>
+              {hasVehicleUser && (
+                <NavLink to="/vehicles/book" onClick={onClose} className={navItemClass}>
                   <div className="flex items-center gap-3">
                     <Car className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
-                    <span>{lang === 'mr' ? 'वाहन व्यवस्थापन' : 'Vehicle Dispatch'}</span>
+                    <span>{lang === 'mr' ? 'वाहन बुकिंग' : 'Book Vehicle'}</span>
+                  </div>
+                </NavLink>
+              )}
+
+              {hasVehicleGma && (
+                <NavLink to="/vehicles/gma" onClick={onClose} className={navItemClass}>
+                  <div className="flex items-center gap-3">
+                    <ShieldCheck className="w-4 h-4 text-surface-500 group-hover:text-indigo-600 transition-colors" />
+                    <span>{lang === 'mr' ? 'GMA वाहन मंजुरी' : 'GMA Vehicle Approval'}</span>
+                  </div>
+                </NavLink>
+              )}
+
+              {hasVehicleVi && (
+                <NavLink to="/vehicles/vi" onClick={onClose} className={navItemClass}>
+                  <div className="flex items-center gap-3">
+                    <Wrench className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
+                    <span>{lang === 'mr' ? 'VI वाहन व्यवस्थापन' : 'VI Vehicle Dispatch'}</span>
                   </div>
                 </NavLink>
               )}

@@ -2,6 +2,7 @@ const express = require('express');
 const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
+const PDFDocument = require('pdfkit');
 const { ObjectId } = require('mongodb');
 
 /**
@@ -23,6 +24,7 @@ module.exports = function createVehicleRoutes(deps) {
   } = deps;
 
   const VEHICLE_UPLOADS_DIR = path.join(__dirname, '..', 'uploads', 'vehicles');
+  const FONT_PATH = path.join(__dirname, '..', 'assets', 'fonts', 'NotoSansDevanagari.ttf');
   const FALLBACK_DIR = path.join(DATA_DIR, 'vehicles');
   const OLD_WP_VEHICLES = path.join(DATA_DIR, 'wp_vehicles.json');
 
@@ -752,6 +754,117 @@ module.exports = function createVehicleRoutes(deps) {
       await mongoDb.collection('vehicle_maintenance').deleteOne(idQuery(req.params.id));
     }
     res.json({ success: true });
+  });
+
+  // ==========================================
+  // PDF REPORT EXPORT (GMA & VI)
+  // ==========================================
+  router.get('/reports/pdf', async (req, res) => {
+    const roles = getUserVehicleRoles(req.user);
+    if (!roles.includes('gma') && !roles.includes('vi')) {
+      return res.status(403).json({ error: 'Vehicle GMA or VI access required for reports.' });
+    }
+
+    const { status, startDate, endDate } = req.query;
+    const mongoDb = await getMongo();
+    let list = mongoDb
+      ? await mongoDb.collection('vehicle_requests').find({}).sort({ createdAt: -1 }).toArray()
+      : await readJsonFile(REQUESTS_FILE, []);
+
+    if (status && status !== 'all') {
+      list = list.filter((r) => r.status === status);
+    }
+    if (startDate) {
+      list = list.filter((r) => (r.requiredDate || '') >= startDate);
+    }
+    if (endDate) {
+      list = list.filter((r) => (r.requiredDate || '') <= endDate);
+    }
+
+    const doc = new PDFDocument({ size: 'A4', layout: 'landscape', margin: 32, bufferPages: true });
+    res.setHeader('Content-Type', 'application/pdf');
+    res.setHeader('Content-Disposition', 'attachment; filename="vehicle-dispatch-report.pdf"');
+    doc.pipe(res);
+
+    if (fs.existsSync(FONT_PATH)) doc.font(FONT_PATH);
+
+    doc.fontSize(15).fillColor('#0f172a').text('RBPSSK Vehicle Management & Dispatch Report', 32, 28);
+    doc.fontSize(9).fillColor('#475569').text(
+      `Generated: ${new Date().toLocaleString('en-IN')} | Status: ${status || 'All'} | Range: ${startDate || 'All'} to ${endDate || 'All'} | Total Trips: ${list.length}`,
+      32,
+      48
+    );
+
+    const colX = [32, 56, 126, 226, 366, 452, 524, 646, 738];
+    const headers = ['#', 'Code', 'Requester', 'Locations', 'Date / Time', 'Status', 'Vehicle / Driver', 'Meter (Start→End)', 'Dist (km)'];
+
+    const drawHeader = (y) => {
+      doc.rect(32, y, doc.page.width - 64, 20).fill('#f1f5f9');
+      doc.fillColor('#0f172a').fontSize(8);
+      headers.forEach((h, i) => doc.text(h, colX[i] + 2, y + 6, { width: (colX[i + 1] || doc.page.width - 32) - colX[i] - 4, ellipsis: true }));
+      return y + 24;
+    };
+
+    let y = drawHeader(70);
+    doc.fontSize(7.5);
+
+    list.forEach((r, idx) => {
+      if (y > doc.page.height - 55) {
+        doc.addPage();
+        if (fs.existsSync(FONT_PATH)) doc.font(FONT_PATH);
+        y = drawHeader(32);
+        doc.fontSize(7.5);
+      }
+      const timeRange = `${r.requiredDate || ''} ${r.requiredStartTime || r.requiredTime || ''}${r.requiredEndTime ? `-${r.requiredEndTime}` : ''}`;
+      const vehInfo = r.dispatch?.vehicleNo
+        ? `${r.dispatch.vehicleNo}${r.dispatch.driverName ? ` / ${r.dispatch.driverName}` : ''}`
+        : '-';
+      const meterInfo = r.dispatch?.startMeterReading !== null && r.dispatch?.startMeterReading !== undefined
+        ? `${r.dispatch.startMeterReading} → ${r.dispatch.endMeterReading ?? '-'}`
+        : '-';
+      const distInfo = r.dispatch?.totalDistanceKm !== null && r.dispatch?.totalDistanceKm !== undefined
+        ? String(r.dispatch.totalDistanceKm)
+        : '-';
+
+      const vals = [
+        String(idx + 1),
+        r.requestCode || '-',
+        `${r.requester?.name || '-'} (${r.requester?.position || ''})`,
+        (r.locations || []).join(' -> '),
+        timeRange,
+        r.status || '-',
+        vehInfo,
+        meterInfo,
+        distInfo
+      ];
+      doc.fillColor('#1e293b');
+      vals.forEach((v, i) => {
+        doc.text(String(v), colX[i] + 2, y, {
+          width: (colX[i + 1] || doc.page.width - 32) - colX[i] - 4,
+          height: 22,
+          ellipsis: true
+        });
+      });
+      y += 24;
+    });
+
+    const pages = doc.bufferedPageRange();
+    for (let i = 0; i < pages.count; i++) {
+      doc.switchToPage(i);
+      doc.fontSize(8).fillColor('#64748b').text(`Page ${i + 1} of ${pages.count}`, doc.page.width - 105, doc.page.height - 24);
+    }
+
+    await logSecurityEvent({
+      eventType: 'VEHICLE_REPORT_EXPORTED',
+      severity: 'INFO',
+      userId: req.user.id,
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+      result: 'SUCCESS',
+      details: { count: list.length, status: status || 'all' }
+    }).catch(() => {});
+
+    doc.end();
   });
 
   return router;
