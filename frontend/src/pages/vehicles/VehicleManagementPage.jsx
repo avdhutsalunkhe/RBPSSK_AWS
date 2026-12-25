@@ -394,7 +394,7 @@ export function VehicleManagementPage() {
                   <input
                     type="text"
                     required
-                    placeholder={`Stop ${idx + 1} (e.g. Islampur / Kolhapur)`}
+                    placeholder={`Stop ${idx + 1} (Enter destination)`}
                     value={loc}
                     onChange={(e) => {
                       const next = [...locations];
@@ -445,16 +445,6 @@ export function VehicleManagementPage() {
                         {r.requiredEndTime ? <> · End: <strong>{r.requiredEndTime}</strong></> : null}
                         {' '}· {r.requester?.passengerCount} pax · {r.requester?.work}
                       </p>
-
-                      {/* Status Stepper */}
-                      <div className="grid grid-cols-6 gap-1 pt-1">
-                        {STEPPER_STEPS.map((st, idx) => (
-                          <div key={st.key} className="text-center">
-                            <div className={`h-1.5 rounded-full ${idx <= activeStep ? 'bg-emerald-600' : 'bg-surface-200'}`} />
-                            <span className="text-[9px] text-surface-500 block mt-0.5 truncate">{st.label}</span>
-                          </div>
-                        ))}
-                      </div>
 
                       {r.dispatch?.vehicleNo && (
                         <div className="p-2.5 rounded-xl bg-white border border-surface-200 text-[11px] space-y-0.5">
