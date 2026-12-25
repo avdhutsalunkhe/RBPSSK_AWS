@@ -1,0 +1,736 @@
+const express = require('express');
+const path = require('path');
+const fs = require('fs');
+const multer = require('multer');
+const { ObjectId } = require('mongodb');
+
+/**
+ * 3-Module Vehicle Management & Dispatch System
+ * - Module 1 (user): Submit multi-location requests & view own requests
+ * - Module 2 (gma): Forward requirements to VI, review VI reply, final Approve/Reject
+ * - Module 3 (vi): Vehicle Master, Driver Master, VI Yes/No reply, Start/End Trip with Meter + Photos, Maintenance
+ */
+module.exports = function createVehicleRoutes(deps) {
+  const router = express.Router();
+  const {
+    DATA_DIR,
+    crypto,
+    requireAuth,
+    logSecurityEvent,
+    readJsonFile,
+    writeJsonFileAtomic,
+    db
+  } = deps;
+
+  const VEHICLE_UPLOADS_DIR = path.join(__dirname, '..', 'uploads', 'vehicles');
+  const FALLBACK_DIR = path.join(DATA_DIR, 'vehicles');
+  const OLD_WP_VEHICLES = path.join(DATA_DIR, 'wp_vehicles.json');
+
+  const MASTERS_FILE = path.join(FALLBACK_DIR, 'masters.json');
+  const DRIVERS_FILE = path.join(FALLBACK_DIR, 'drivers.json');
+  const REQUESTS_FILE = path.join(FALLBACK_DIR, 'requests.json');
+  const MAINT_FILE = path.join(FALLBACK_DIR, 'maintenance.json');
+
+  for (const dir of [VEHICLE_UPLOADS_DIR, FALLBACK_DIR]) {
+    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  }
+
+  let indexesEnsured = false;
+  let oldDataMigrated = false;
+
+  async function getMongo() {
+    if (!db || !db.getDb) return null;
+    try {
+      const mongoDb = await db.getDb();
+      if (mongoDb && !indexesEnsured) {
+        indexesEnsured = true;
+        await Promise.all([
+          mongoDb.collection('vehicle_masters').createIndex({ vehicleNo: 1 }, { unique: true }).catch(() => {}),
+          mongoDb.collection('driver_masters').createIndex({ phoneNumber: 1 }).catch(() => {}),
+          mongoDb.collection('vehicle_requests').createIndex({ requestCode: 1 }, { unique: true }).catch(() => {}),
+          mongoDb.collection('vehicle_requests').createIndex({ status: 1, createdAt: -1 }).catch(() => {}),
+          mongoDb.collection('vehicle_requests').createIndex({ 'requester.userId': 1 }).catch(() => {}),
+          mongoDb.collection('vehicle_maintenance').createIndex({ vehicleId: 1, serviceDate: -1 }).catch(() => {}),
+        ]);
+      }
+      return mongoDb;
+    } catch {
+      return null;
+    }
+  }
+
+  // Migrate legacy wp_vehicles.json records once if vehicle_requests is empty
+  async function migrateLegacyVehiclesIfNeeded() {
+    if (oldDataMigrated) return;
+    oldDataMigrated = true;
+    try {
+      if (!fs.existsSync(OLD_WP_VEHICLES)) return;
+      const oldList = await readJsonFile(OLD_WP_VEHICLES, []);
+      if (!Array.isArray(oldList) || oldList.length === 0) return;
+
+      const mongoDb = await getMongo();
+      if (mongoDb) {
+        const existingCount = await mongoDb.collection('vehicle_requests').countDocuments();
+        if (existingCount > 0) return;
+
+        const mapped = oldList.map((v, idx) => ({
+          requestCode: v.id || `VEH-LEGACY-${String(idx + 1).padStart(4, '0')}`,
+          status: v.status === 'APPROVED' ? 'APPROVED' : v.status === 'REJECTED' ? 'REJECTED' : 'PENDING_GMA',
+          requester: {
+            userId: v.userId || '',
+            name: v.requesterName || 'Employee',
+            position: v.department || 'General',
+            work: v.purpose || '',
+            passengerCount: Number(v.passengers) || 1
+          },
+          locations: v.destination ? [String(v.destination)] : ['Not Specified'],
+          requiredDate: v.date || '',
+          requiredTime: '09:00',
+          gmaReview: {
+            forwardedToViAt: null,
+            forwardedBy: null,
+            finalDecision: v.status === 'APPROVED' ? 'APPROVED' : v.status === 'REJECTED' ? 'REJECTED' : null,
+            decidedBy: null,
+            decidedAt: null,
+            remarks: ''
+          },
+          viResponse: { availability: null, respondedBy: null, respondedAt: null, remarks: '' },
+          dispatch: {
+            vehicleId: null,
+            vehicleNo: v.assignedVehicle || '',
+            vehicleModel: '',
+            sittingCapacity: null,
+            driverId: null,
+            driverName: v.driverName || '',
+            driverPhone: '',
+            outTime: null,
+            inTime: null,
+            startMeterReading: null,
+            startMeterPhoto: null,
+            endMeterReading: null,
+            endMeterPhoto: null,
+            totalDistanceKm: null
+          },
+          createdAt: v.createdAt ? new Date(v.createdAt) : new Date(),
+          updatedAt: new Date()
+        }));
+        if (mapped.length > 0) {
+          await mongoDb.collection('vehicle_requests').insertMany(mapped).catch(() => {});
+        }
+      }
+    } catch {}
+  }
+
+  function getUserVehicleRoles(user) {
+    if (!user) return [];
+    if (user.role === 'superadmin' || user.username === '2668') return ['user', 'gma', 'vi'];
+    if (Array.isArray(user.vehicleRoles)) return user.vehicleRoles;
+    if (user.role === 'admin') return ['user', 'gma', 'vi'];
+    return ['user'];
+  }
+
+  function requireVehicleRole(requiredRole) {
+    return (req, res, next) => {
+      const roles = getUserVehicleRoles(req.user);
+      if (!roles.includes(requiredRole)) {
+        return res.status(403).json({ error: `Vehicle ${requiredRole.toUpperCase()} access required.` });
+      }
+      next();
+    };
+  }
+
+  function toIdStr(val) {
+    return val ? String(val) : '';
+  }
+
+  function idQuery(id) {
+    if (ObjectId.isValid(id)) return { $or: [{ _id: new ObjectId(id) }, { _id: id }] };
+    return { _id: id };
+  }
+
+  const photoUpload = multer({
+    storage: multer.diskStorage({
+      destination: (req, file, cb) => cb(null, VEHICLE_UPLOADS_DIR),
+      filename: (req, file, cb) => {
+        const ext = path.extname(file.originalname || '.jpg').toLowerCase() || '.jpg';
+        cb(null, `veh-${Date.now()}-${crypto.randomBytes(4).toString('hex')}${ext}`);
+      }
+    }),
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => {
+      const allowed = ['image/png', 'image/jpeg', 'image/jpg', 'image/webp'];
+      if (!allowed.includes(file.mimetype?.toLowerCase())) {
+        return cb(new Error('Only JPG, PNG, and WebP photos up to 5MB are allowed.'));
+      }
+      cb(null, true);
+    }
+  });
+
+  router.use(requireAuth);
+
+  // Serve uploaded odometer / bill photos (authenticated)
+  router.get('/photos/:filename', (req, res) => {
+    const safeName = path.basename(req.params.filename || '');
+    const fullPath = path.join(VEHICLE_UPLOADS_DIR, safeName);
+    if (!fs.existsSync(fullPath)) return res.status(404).json({ error: 'Photo not found' });
+    res.sendFile(path.resolve(fullPath));
+  });
+
+  // ==========================================
+  // MODULE 1: USER BOOKING
+  // ==========================================
+  router.post('/requests', requireVehicleRole('user'), async (req, res) => {
+    await migrateLegacyVehiclesIfNeeded();
+    const { name, position, work, passengerCount, locations, requiredDate, requiredTime } = req.body || {};
+    const cleanLocations = Array.isArray(locations)
+      ? locations.map((l) => String(l || '').trim()).filter(Boolean)
+      : [String(locations || '').trim()].filter(Boolean);
+
+    if (!cleanLocations.length || !requiredDate) {
+      return res.status(400).json({ error: 'At least one location and required date are mandatory.' });
+    }
+
+    const mongoDb = await getMongo();
+    const year = new Date().getFullYear();
+    let seq = Math.floor(1000 + Math.random() * 9000);
+    if (mongoDb) {
+      seq = (await mongoDb.collection('vehicle_requests').countDocuments()) + 1;
+    }
+    const requestCode = `VEH-${year}-${String(seq).padStart(4, '0')}`;
+
+    const doc = {
+      requestCode,
+      status: 'PENDING_GMA',
+      requester: {
+        userId: req.user.id,
+        name: String(name || req.user.displayName || req.user.username).trim(),
+        position: String(position || req.user.department || 'Staff').trim(),
+        work: String(work || '').trim(),
+        passengerCount: Math.max(1, Number(passengerCount) || 1)
+      },
+      locations: cleanLocations,
+      requiredDate: String(requiredDate).trim(),
+      requiredTime: String(requiredTime || '09:00').trim(),
+      gmaReview: {
+        forwardedToViAt: null,
+        forwardedBy: null,
+        finalDecision: null,
+        decidedBy: null,
+        decidedAt: null,
+        remarks: ''
+      },
+      viResponse: {
+        availability: null,
+        respondedBy: null,
+        respondedAt: null,
+        remarks: ''
+      },
+      dispatch: {
+        vehicleId: null,
+        vehicleNo: '',
+        vehicleModel: '',
+        sittingCapacity: null,
+        driverId: null,
+        driverName: '',
+        driverPhone: '',
+        outTime: null,
+        inTime: null,
+        startMeterReading: null,
+        startMeterPhoto: null,
+        endMeterReading: null,
+        endMeterPhoto: null,
+        totalDistanceKm: null
+      },
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    if (mongoDb) {
+      const ins = await mongoDb.collection('vehicle_requests').insertOne(doc);
+      doc._id = ins.insertedId;
+    } else {
+      doc._id = `vr-${crypto.randomBytes(6).toString('hex')}`;
+      const list = await readJsonFile(REQUESTS_FILE, []);
+      list.unshift(doc);
+      await writeJsonFileAtomic(REQUESTS_FILE, list);
+    }
+
+    res.status(201).json({ success: true, request: { ...doc, _id: toIdStr(doc._id) } });
+  });
+
+  router.get('/requests/my', requireVehicleRole('user'), async (req, res) => {
+    await migrateLegacyVehiclesIfNeeded();
+    const mongoDb = await getMongo();
+    let list = [];
+    if (mongoDb) {
+      list = await mongoDb.collection('vehicle_requests')
+        .find({ 'requester.userId': req.user.id })
+        .sort({ createdAt: -1 })
+        .toArray();
+    } else {
+      const all = await readJsonFile(REQUESTS_FILE, []);
+      list = all.filter((r) => r.requester?.userId === req.user.id);
+    }
+    res.json({ requests: list.map((r) => ({ ...r, _id: toIdStr(r._id) })) });
+  });
+
+  // ==========================================
+  // MODULE 2: GMA (APPROVAL AUTHORITY)
+  // ==========================================
+  router.get('/requests', requireVehicleRole('gma'), async (req, res) => {
+    await migrateLegacyVehiclesIfNeeded();
+    const { status, date } = req.query;
+    const mongoDb = await getMongo();
+    let list = [];
+    if (mongoDb) {
+      const query = {};
+      if (status && status !== 'all') query.status = status;
+      if (date) query.requiredDate = date;
+      list = await mongoDb.collection('vehicle_requests').find(query).sort({ createdAt: -1 }).toArray();
+    } else {
+      list = await readJsonFile(REQUESTS_FILE, []);
+    }
+    res.json({ requests: list.map((r) => ({ ...r, _id: toIdStr(r._id) })) });
+  });
+
+  router.patch('/requests/:id/ask-vi', requireVehicleRole('gma'), async (req, res) => {
+    const mongoDb = await getMongo();
+    const now = new Date();
+    if (mongoDb) {
+      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
+      if (!existing) return res.status(404).json({ error: 'Request not found' });
+      if (existing.status !== 'PENDING_GMA') {
+        return res.status(400).json({ error: `Cannot forward from status ${existing.status}` });
+      }
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
+        $set: {
+          status: 'SENT_TO_VI',
+          'gmaReview.forwardedToViAt': now,
+          'gmaReview.forwardedBy': req.user.displayName || req.user.username,
+          updatedAt: now
+        }
+      });
+    } else {
+      const list = await readJsonFile(REQUESTS_FILE, []);
+      const item = list.find((r) => String(r._id) === String(req.params.id));
+      if (!item) return res.status(404).json({ error: 'Request not found' });
+      item.status = 'SENT_TO_VI';
+      item.gmaReview.forwardedToViAt = now.toISOString();
+      item.gmaReview.forwardedBy = req.user.displayName || req.user.username;
+      await writeJsonFileAtomic(REQUESTS_FILE, list);
+    }
+    res.json({ success: true, status: 'SENT_TO_VI' });
+  });
+
+  router.patch('/requests/:id/gma-decision', requireVehicleRole('gma'), async (req, res) => {
+    const decision = req.body?.decision === 'APPROVED' ? 'APPROVED' : req.body?.decision === 'REJECTED' ? 'REJECTED' : null;
+    if (!decision) return res.status(400).json({ error: 'Decision must be APPROVED or REJECTED.' });
+    const remarks = String(req.body?.remarks || '').trim();
+    const now = new Date();
+
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
+      if (!existing) return res.status(404).json({ error: 'Request not found' });
+      if (!['PENDING_GMA', 'SENT_TO_VI', 'VI_YES', 'VI_NO'].includes(existing.status)) {
+        return res.status(400).json({ error: `Cannot decide on status ${existing.status}` });
+      }
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
+        $set: {
+          status: decision,
+          'gmaReview.finalDecision': decision,
+          'gmaReview.decidedBy': req.user.displayName || req.user.username,
+          'gmaReview.decidedAt': now,
+          'gmaReview.remarks': remarks,
+          updatedAt: now
+        }
+      });
+    } else {
+      const list = await readJsonFile(REQUESTS_FILE, []);
+      const item = list.find((r) => String(r._id) === String(req.params.id));
+      if (!item) return res.status(404).json({ error: 'Request not found' });
+      item.status = decision;
+      item.gmaReview.finalDecision = decision;
+      item.gmaReview.decidedBy = req.user.displayName || req.user.username;
+      item.gmaReview.decidedAt = now.toISOString();
+      item.gmaReview.remarks = remarks;
+      await writeJsonFileAtomic(REQUESTS_FILE, list);
+    }
+
+    await logSecurityEvent({
+      eventType: `VEHICLE_GMA_${decision}`,
+      severity: 'INFO',
+      userId: req.user.id,
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+      result: 'SUCCESS',
+      details: { requestId: req.params.id, remarks }
+    }).catch(() => {});
+
+    res.json({ success: true, status: decision });
+  });
+
+  // ==========================================
+  // MODULE 3: VI (VEHICLE IN-CHARGE)
+  // ==========================================
+  router.get('/requests/vi-queue', requireVehicleRole('vi'), async (req, res) => {
+    await migrateLegacyVehiclesIfNeeded();
+    const mongoDb = await getMongo();
+    const statuses = ['SENT_TO_VI', 'VI_YES', 'VI_NO', 'APPROVED', 'IN_PROGRESS', 'COMPLETED'];
+    let list = [];
+    if (mongoDb) {
+      list = await mongoDb.collection('vehicle_requests')
+        .find({ status: { $in: statuses } })
+        .sort({ createdAt: -1 })
+        .toArray();
+    } else {
+      const all = await readJsonFile(REQUESTS_FILE, []);
+      list = all.filter((r) => statuses.includes(r.status));
+    }
+    res.json({ requests: list.map((r) => ({ ...r, _id: toIdStr(r._id) })) });
+  });
+
+  router.patch('/requests/:id/vi-reply', requireVehicleRole('vi'), async (req, res) => {
+    const availability = req.body?.availability === 'YES' ? 'YES' : req.body?.availability === 'NO' ? 'NO' : null;
+    if (!availability) return res.status(400).json({ error: 'Availability must be YES or NO.' });
+    const remarks = String(req.body?.remarks || '').trim();
+    const nextStatus = availability === 'YES' ? 'VI_YES' : 'VI_NO';
+    const now = new Date();
+
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
+      if (!existing) return res.status(404).json({ error: 'Request not found' });
+      if (existing.status !== 'SENT_TO_VI') {
+        return res.status(400).json({ error: `Cannot reply on status ${existing.status}` });
+      }
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
+        $set: {
+          status: nextStatus,
+          'viResponse.availability': availability,
+          'viResponse.respondedBy': req.user.displayName || req.user.username,
+          'viResponse.respondedAt': now,
+          'viResponse.remarks': remarks,
+          updatedAt: now
+        }
+      });
+    } else {
+      const list = await readJsonFile(REQUESTS_FILE, []);
+      const item = list.find((r) => String(r._id) === String(req.params.id));
+      if (!item) return res.status(404).json({ error: 'Request not found' });
+      item.status = nextStatus;
+      item.viResponse = { availability, respondedBy: req.user.displayName || req.user.username, respondedAt: now.toISOString(), remarks };
+      await writeJsonFileAtomic(REQUESTS_FILE, list);
+    }
+    res.json({ success: true, status: nextStatus });
+  });
+
+  router.patch('/requests/:id/start-trip', requireVehicleRole('vi'), photoUpload.single('startMeterPhoto'), async (req, res) => {
+    const { vehicleId, driverId, startMeterReading, outTime } = req.body || {};
+    const meterNum = Number(startMeterReading);
+    if (!vehicleId || !driverId || Number.isNaN(meterNum) || meterNum < 0) {
+      return res.status(400).json({ error: 'Vehicle, Driver, and valid Start Meter Reading are required.' });
+    }
+
+    const mongoDb = await getMongo();
+    const now = new Date();
+    let vehicleDoc = null;
+    let driverDoc = null;
+
+    if (mongoDb) {
+      vehicleDoc = await mongoDb.collection('vehicle_masters').findOne(idQuery(vehicleId));
+      driverDoc = await mongoDb.collection('driver_masters').findOne(idQuery(driverId));
+      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
+      if (!existing) return res.status(404).json({ error: 'Request not found' });
+      if (existing.status !== 'APPROVED') return res.status(400).json({ error: 'Trip must be APPROVED before dispatch.' });
+      if (!vehicleDoc || !driverDoc) return res.status(404).json({ error: 'Selected vehicle or driver not found.' });
+
+      const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
+
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
+        $set: {
+          status: 'IN_PROGRESS',
+          'dispatch.vehicleId': toIdStr(vehicleDoc._id),
+          'dispatch.vehicleNo': vehicleDoc.vehicleNo,
+          'dispatch.vehicleModel': vehicleDoc.typeModel,
+          'dispatch.sittingCapacity': vehicleDoc.sittingCapacity,
+          'dispatch.driverId': toIdStr(driverDoc._id),
+          'dispatch.driverName': driverDoc.driverName,
+          'dispatch.driverPhone': driverDoc.phoneNumber,
+          'dispatch.outTime': outTime || now.toISOString(),
+          'dispatch.startMeterReading': meterNum,
+          'dispatch.startMeterPhoto': photoUrl,
+          updatedAt: now
+        }
+      });
+
+      await mongoDb.collection('vehicle_masters').updateOne(idQuery(vehicleId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+      await mongoDb.collection('driver_masters').updateOne(idQuery(driverId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+    }
+
+    await logSecurityEvent({
+      eventType: 'VEHICLE_TRIP_STARTED',
+      severity: 'INFO',
+      userId: req.user.id,
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+      result: 'SUCCESS',
+      details: { requestId: req.params.id, vehicleNo: vehicleDoc?.vehicleNo, startMeterReading: meterNum }
+    }).catch(() => {});
+
+    res.json({ success: true, status: 'IN_PROGRESS' });
+  });
+
+  router.patch('/requests/:id/end-trip', requireVehicleRole('vi'), photoUpload.single('endMeterPhoto'), async (req, res) => {
+    const { endMeterReading, inTime } = req.body || {};
+    const endMeter = Number(endMeterReading);
+    if (Number.isNaN(endMeter) || endMeter < 0) {
+      return res.status(400).json({ error: 'Valid End Meter Reading is required.' });
+    }
+
+    const mongoDb = await getMongo();
+    const now = new Date();
+    let totalDistanceKm = 0;
+
+    if (mongoDb) {
+      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
+      if (!existing) return res.status(404).json({ error: 'Request not found' });
+      if (existing.status !== 'IN_PROGRESS') return res.status(400).json({ error: 'Trip must be IN_PROGRESS to complete.' });
+
+      const startMeter = Number(existing.dispatch?.startMeterReading || 0);
+      if (endMeter < startMeter) {
+        return res.status(400).json({ error: `End meter (${endMeter}) cannot be less than Start meter (${startMeter}).` });
+      }
+      totalDistanceKm = Number((endMeter - startMeter).toFixed(2));
+      const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
+
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
+        $set: {
+          status: 'COMPLETED',
+          'dispatch.inTime': inTime || now.toISOString(),
+          'dispatch.endMeterReading': endMeter,
+          'dispatch.endMeterPhoto': photoUrl,
+          'dispatch.totalDistanceKm': totalDistanceKm,
+          updatedAt: now
+        }
+      });
+
+      if (existing.dispatch?.vehicleId) {
+        await mongoDb.collection('vehicle_masters').updateOne(idQuery(existing.dispatch.vehicleId), { $set: { status: 'AVAILABLE', updatedAt: now } });
+      }
+      if (existing.dispatch?.driverId) {
+        await mongoDb.collection('driver_masters').updateOne(idQuery(existing.dispatch.driverId), { $set: { status: 'AVAILABLE', updatedAt: now } });
+      }
+    }
+
+    await logSecurityEvent({
+      eventType: 'VEHICLE_TRIP_COMPLETED',
+      severity: 'INFO',
+      userId: req.user.id,
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+      result: 'SUCCESS',
+      details: { requestId: req.params.id, endMeterReading: endMeter, totalDistanceKm }
+    }).catch(() => {});
+
+    res.json({ success: true, status: 'COMPLETED', totalDistanceKm });
+  });
+
+  // ==========================================
+  // VEHICLE MASTER CRUD (VI)
+  // ==========================================
+  router.get('/masters', requireVehicleRole('vi'), async (req, res) => {
+    const mongoDb = await getMongo();
+    const list = mongoDb
+      ? await mongoDb.collection('vehicle_masters').find({}).sort({ createdAt: -1 }).toArray()
+      : await readJsonFile(MASTERS_FILE, []);
+    res.json({ vehicles: list.map((v) => ({ ...v, _id: toIdStr(v._id) })) });
+  });
+
+  router.post('/masters', requireVehicleRole('vi'), async (req, res) => {
+    const { vehicleNo, typeModel, sittingCapacity, status = 'AVAILABLE' } = req.body || {};
+    const cleanNo = String(vehicleNo || '').trim().toUpperCase();
+    if (!cleanNo || !typeModel) return res.status(400).json({ error: 'Vehicle No and Type/Model are required.' });
+
+    const doc = {
+      vehicleNo: cleanNo,
+      typeModel: String(typeModel).trim(),
+      sittingCapacity: Math.max(1, Number(sittingCapacity) || 4),
+      status: ['AVAILABLE', 'ON_TRIP', 'UNDER_MAINTENANCE', 'INACTIVE'].includes(status) ? status : 'AVAILABLE',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      const ins = await mongoDb.collection('vehicle_masters').insertOne(doc);
+      doc._id = ins.insertedId;
+    } else {
+      doc._id = `vm-${crypto.randomBytes(6).toString('hex')}`;
+      const list = await readJsonFile(MASTERS_FILE, []);
+      list.unshift(doc);
+      await writeJsonFileAtomic(MASTERS_FILE, list);
+    }
+    res.status(201).json({ success: true, vehicle: { ...doc, _id: toIdStr(doc._id) } });
+  });
+
+  router.put('/masters/:id', requireVehicleRole('vi'), async (req, res) => {
+    const { vehicleNo, typeModel, sittingCapacity, status } = req.body || {};
+    const updates = { updatedAt: new Date() };
+    if (vehicleNo) updates.vehicleNo = String(vehicleNo).trim().toUpperCase();
+    if (typeModel) updates.typeModel = String(typeModel).trim();
+    if (sittingCapacity) updates.sittingCapacity = Math.max(1, Number(sittingCapacity));
+    if (status) updates.status = status;
+
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      await mongoDb.collection('vehicle_masters').updateOne(idQuery(req.params.id), { $set: updates });
+    }
+    res.json({ success: true });
+  });
+
+  router.delete('/masters/:id', requireVehicleRole('vi'), async (req, res) => {
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      await mongoDb.collection('vehicle_masters').deleteOne(idQuery(req.params.id));
+    }
+    res.json({ success: true });
+  });
+
+  // ==========================================
+  // DRIVER MASTER CRUD (VI)
+  // ==========================================
+  router.get('/drivers', requireVehicleRole('vi'), async (req, res) => {
+    const mongoDb = await getMongo();
+    const list = mongoDb
+      ? await mongoDb.collection('driver_masters').find({}).sort({ createdAt: -1 }).toArray()
+      : await readJsonFile(DRIVERS_FILE, []);
+    res.json({ drivers: list.map((d) => ({ ...d, _id: toIdStr(d._id) })) });
+  });
+
+  router.post('/drivers', requireVehicleRole('vi'), async (req, res) => {
+    const { driverName, phoneNumber, licenseNo = '', status = 'AVAILABLE' } = req.body || {};
+    if (!driverName || !phoneNumber) return res.status(400).json({ error: 'Driver Name and Phone Number are required.' });
+
+    const doc = {
+      driverName: String(driverName).trim(),
+      phoneNumber: String(phoneNumber).trim(),
+      licenseNo: String(licenseNo).trim(),
+      status: ['AVAILABLE', 'ON_TRIP', 'ON_LEAVE'].includes(status) ? status : 'AVAILABLE',
+      createdAt: new Date(),
+      updatedAt: new Date()
+    };
+
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      const ins = await mongoDb.collection('driver_masters').insertOne(doc);
+      doc._id = ins.insertedId;
+    } else {
+      doc._id = `dm-${crypto.randomBytes(6).toString('hex')}`;
+      const list = await readJsonFile(DRIVERS_FILE, []);
+      list.unshift(doc);
+      await writeJsonFileAtomic(DRIVERS_FILE, list);
+    }
+    res.status(201).json({ success: true, driver: { ...doc, _id: toIdStr(doc._id) } });
+  });
+
+  router.put('/drivers/:id', requireVehicleRole('vi'), async (req, res) => {
+    const { driverName, phoneNumber, licenseNo, status } = req.body || {};
+    const updates = { updatedAt: new Date() };
+    if (driverName) updates.driverName = String(driverName).trim();
+    if (phoneNumber) updates.phoneNumber = String(phoneNumber).trim();
+    if (licenseNo !== undefined) updates.licenseNo = String(licenseNo).trim();
+    if (status) updates.status = status;
+
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      await mongoDb.collection('driver_masters').updateOne(idQuery(req.params.id), { $set: updates });
+    }
+    res.json({ success: true });
+  });
+
+  router.delete('/drivers/:id', requireVehicleRole('vi'), async (req, res) => {
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      await mongoDb.collection('driver_masters').deleteOne(idQuery(req.params.id));
+    }
+    res.json({ success: true });
+  });
+
+  // ==========================================
+  // VEHICLE-WISE MAINTENANCE (VI)
+  // ==========================================
+  router.get('/maintenance', requireVehicleRole('vi'), async (req, res) => {
+    const { vehicleId } = req.query;
+    const mongoDb = await getMongo();
+    let list = [];
+    if (mongoDb) {
+      const query = vehicleId && vehicleId !== 'all' ? { vehicleId: String(vehicleId) } : {};
+      list = await mongoDb.collection('vehicle_maintenance').find(query).sort({ serviceDate: -1, createdAt: -1 }).toArray();
+    } else {
+      list = await readJsonFile(MAINT_FILE, []);
+    }
+    res.json({ records: list.map((m) => ({ ...m, _id: toIdStr(m._id) })) });
+  });
+
+  router.post('/maintenance', requireVehicleRole('vi'), photoUpload.single('billPhoto'), async (req, res) => {
+    const { vehicleId, serviceDate, maintenanceType, description = '', cost = 0, odometerReading = 0, nextServiceDate = '', nextServiceKm = '' } = req.body || {};
+    if (!vehicleId || !serviceDate || !maintenanceType) {
+      return res.status(400).json({ error: 'Vehicle, Service Date, and Maintenance Type are required.' });
+    }
+
+    const mongoDb = await getMongo();
+    let vehicleNo = '';
+    if (mongoDb) {
+      const vm = await mongoDb.collection('vehicle_masters').findOne(idQuery(vehicleId));
+      vehicleNo = vm?.vehicleNo || '';
+    }
+
+    const doc = {
+      vehicleId: String(vehicleId),
+      vehicleNo,
+      serviceDate: String(serviceDate),
+      maintenanceType: String(maintenanceType).trim(),
+      description: String(description).trim(),
+      cost: Number(cost) || 0,
+      odometerReading: Number(odometerReading) || 0,
+      nextServiceDate: String(nextServiceDate || '').trim(),
+      nextServiceKm: nextServiceKm ? Number(nextServiceKm) : null,
+      billPhoto: req.file ? `/api/vehicles/photos/${req.file.filename}` : null,
+      loggedBy: req.user.displayName || req.user.username,
+      createdAt: new Date()
+    };
+
+    if (mongoDb) {
+      const ins = await mongoDb.collection('vehicle_maintenance').insertOne(doc);
+      doc._id = ins.insertedId;
+    } else {
+      doc._id = `mnt-${crypto.randomBytes(6).toString('hex')}`;
+      const list = await readJsonFile(MAINT_FILE, []);
+      list.unshift(doc);
+      await writeJsonFileAtomic(MAINT_FILE, list);
+    }
+
+    await logSecurityEvent({
+      eventType: 'VEHICLE_MAINTENANCE_LOGGED',
+      severity: 'INFO',
+      userId: req.user.id,
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+      result: 'SUCCESS',
+      details: { vehicleNo, maintenanceType, cost: doc.cost }
+    }).catch(() => {});
+
+    res.status(201).json({ success: true, record: { ...doc, _id: toIdStr(doc._id) } });
+  });
+
+  router.delete('/maintenance/:id', requireVehicleRole('vi'), async (req, res) => {
+    const mongoDb = await getMongo();
+    if (mongoDb) {
+      await mongoDb.collection('vehicle_maintenance').deleteOne(idQuery(req.params.id));
+    }
+    res.json({ success: true });
+  });
+
+  return router;
+};

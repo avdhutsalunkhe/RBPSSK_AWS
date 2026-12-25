@@ -23,8 +23,15 @@ export function AdminPermissionsPage() {
     { key: 'suggestions', label: 'Suggestion Box' },
   ];
 
+  const VEHICLE_ROLE_OPTIONS = [
+    { key: 'user', label: 'Module 1: User (Book)' },
+    { key: 'gma', label: 'Module 2: GMA (Approve)' },
+    { key: 'vi', label: 'Module 3: VI (Dispatch & Masters)' },
+  ];
+
   const [canAccessTools, setCanAccessTools] = useState(false);
   const [feedbackModuleAccess, setFeedbackModuleAccess] = useState(false);
+  const [vehicleRoles, setVehicleRoles] = useState(['user']);
   const [canAccessWorkplace, setCanAccessWorkplace] = useState(true);
   const [workplaceSections, setWorkplaceSections] = useState(['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']);
   const [loading, setLoading] = useState(true);
@@ -63,6 +70,7 @@ export function AdminPermissionsPage() {
         setUserPermissions(Array.isArray(data.portalIds) ? data.portalIds : []);
         setCanAccessTools(data.canAccessTools === true);
         setFeedbackModuleAccess(data.feedbackModuleAccess === true);
+        setVehicleRoles(Array.isArray(data.vehicleRoles) ? data.vehicleRoles : ['user']);
         setCanAccessWorkplace(data.canAccessWorkplace !== false);
         setWorkplaceSections(
           Array.isArray(data.workplaceSections)
@@ -74,6 +82,7 @@ export function AdminPermissionsPage() {
         setUserPermissions([]);
         setCanAccessTools(false);
         setFeedbackModuleAccess(false);
+        setVehicleRoles(['user']);
         setCanAccessWorkplace(true);
         setWorkplaceSections(['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']);
       });
@@ -155,10 +164,17 @@ export function AdminPermissionsPage() {
     );
   };
 
+  const handleToggleVehicleRole = (roleKey) => {
+    setVehicleRoles((prev) =>
+      prev.includes(roleKey) ? prev.filter((r) => r !== roleKey) : [...prev, roleKey]
+    );
+  };
+
   const handleSelectAll = () => {
     setUserPermissions(portals.map((p) => p.id));
     setCanAccessTools(true);
     setFeedbackModuleAccess(true);
+    setVehicleRoles(['user', 'gma', 'vi']);
     setCanAccessWorkplace(true);
     setWorkplaceSections(WORKPLACE_SECTION_OPTIONS.map((o) => o.key));
   };
@@ -167,6 +183,7 @@ export function AdminPermissionsPage() {
     setUserPermissions([]);
     setCanAccessTools(false);
     setFeedbackModuleAccess(false);
+    setVehicleRoles([]);
     setCanAccessWorkplace(false);
     setWorkplaceSections([]);
   };
@@ -178,6 +195,7 @@ export function AdminPermissionsPage() {
         portalIds: userPermissions,
         canAccessTools,
         feedbackModuleAccess,
+        vehicleRoles,
         canAccessWorkplace,
         workplaceSections,
       });
@@ -442,6 +460,36 @@ export function AdminPermissionsPage() {
               <Badge variant={canAccessWorkplace ? 'purple' : 'neutral'} size="sm">
                 {canAccessWorkplace ? 'Allowed' : 'Locked'}
               </Badge>
+            </div>
+          </div>
+        )}
+
+        {!loading && (
+          <div className="mt-4 pt-4 border-t border-surface-100 space-y-2">
+            <p className="text-xs font-bold text-surface-800">
+              3-Module Vehicle Management &amp; Dispatch Roles
+            </p>
+            <p className="text-[0.6875rem] text-surface-400">
+              Assign Module 1 (User Booking), Module 2 (GMA Approval), and/or Module 3 (VI Dispatch &amp; Masters).
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {VEHICLE_ROLE_OPTIONS.map((vr) => {
+                const enabled = vehicleRoles.includes(vr.key);
+                return (
+                  <button
+                    key={vr.key}
+                    type="button"
+                    onClick={() => handleToggleVehicleRole(vr.key)}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-semibold border transition-colors ${
+                      enabled
+                        ? 'bg-emerald-600 text-white border-emerald-600 shadow-soft-sm'
+                        : 'bg-surface-50 text-surface-600 border-surface-200 hover:bg-surface-100'
+                    }`}
+                  >
+                    {vr.label}
+                  </button>
+                );
+              })}
             </div>
           </div>
         )}

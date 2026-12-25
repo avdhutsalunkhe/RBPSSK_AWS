@@ -13,6 +13,7 @@ const createToolsRoutes = require('./tools.routes');
 const createFeaturesRoutes = require('./features.routes');
 const createWorkplaceRoutes = require('./workplace.routes');
 const createFeedbackModule = require('./feedback.routes');
+const createVehicleRoutes = require('./vehicle.routes');
 
 /**
  * Main Centralized API Router Aggregator
@@ -67,6 +68,9 @@ module.exports = function createApiRouter(deps) {
   const feedbackModule = createFeedbackModule(deps);
   router.use('/public/feedback', feedbackModule.publicRouter);
   router.use('/feedback', feedbackModule.protectedRouter);
+
+  // 3-Module Vehicle Management & Dispatch System
+  router.use('/vehicles', createVehicleRoutes(deps));
 
   // Chrome Browser Extension Autofill
   router.use('/extension', createExtensionRoutes(deps));

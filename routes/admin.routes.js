@@ -895,7 +895,7 @@ module.exports = function createAdminRoutes(deps) {
 
   const handleUpdatePermissions = async (req, res) => {
     const userId = req.params.id;
-    const { portalIds, canAccessCrushing, canAccessAttendance, canAccessTools, feedbackModuleAccess, canAccessWorkplace, workplaceSections, canAccessCentralPortal, canUploadProduction, assignedUnit, assignedStreams } = req.body;
+    const { portalIds, canAccessCrushing, canAccessAttendance, canAccessTools, feedbackModuleAccess, vehicleRoles, canAccessWorkplace, workplaceSections, canAccessCentralPortal, canUploadProduction, assignedUnit, assignedStreams } = req.body;
 
     if (!Array.isArray(portalIds)) {
       return res.status(400).json({ error: 'portalIds must be an array' });
@@ -905,6 +905,9 @@ module.exports = function createAdminRoutes(deps) {
     const hasAttendance = canAccessAttendance !== undefined ? Boolean(canAccessAttendance) : false;
     const hasTools = canAccessTools !== undefined ? Boolean(canAccessTools) : false;
     const hasFeedbackModule = feedbackModuleAccess !== undefined ? Boolean(feedbackModuleAccess) : false;
+    const cleanVehicleRoles = Array.isArray(vehicleRoles)
+      ? vehicleRoles.map(r => String(r).trim()).filter(r => ['user', 'gma', 'vi'].includes(r))
+      : undefined;
     const hasWorkplace = canAccessWorkplace !== undefined ? Boolean(canAccessWorkplace) : true;
     const cleanWorkplaceSections = Array.isArray(workplaceSections)
       ? workplaceSections.map(s => String(s).trim()).filter(Boolean)
@@ -925,6 +928,7 @@ module.exports = function createAdminRoutes(deps) {
         canAccessAttendance: hasAttendance,
         canAccessTools: hasTools,
         feedbackModuleAccess: hasFeedbackModule,
+        ...(cleanVehicleRoles !== undefined ? { vehicleRoles: cleanVehicleRoles } : {}),
         canAccessWorkplace: hasWorkplace,
         ...(cleanWorkplaceSections !== undefined ? { workplaceSections: cleanWorkplaceSections } : {}),
         canAccessCentralPortal: hasCentralPortal,
@@ -947,6 +951,7 @@ module.exports = function createAdminRoutes(deps) {
       targetUser.canAccessAttendance = hasAttendance;
       targetUser.canAccessTools = hasTools;
       targetUser.feedbackModuleAccess = hasFeedbackModule;
+      if (cleanVehicleRoles !== undefined) targetUser.vehicleRoles = cleanVehicleRoles;
       targetUser.canAccessWorkplace = hasWorkplace;
       if (cleanWorkplaceSections !== undefined) targetUser.workplaceSections = cleanWorkplaceSections;
       targetUser.canAccessCentralPortal = hasCentralPortal;
@@ -983,6 +988,7 @@ module.exports = function createAdminRoutes(deps) {
       canAccessAttendance: hasAttendance,
       canAccessTools: hasTools,
       feedbackModuleAccess: hasFeedbackModule,
+      vehicleRoles: targetUser?.vehicleRoles || ['user'],
       canAccessWorkplace: hasWorkplace,
       workplaceSections: targetUser?.workplaceSections || null,
       canAccessCentralPortal: hasCentralPortal,
@@ -999,6 +1005,7 @@ module.exports = function createAdminRoutes(deps) {
     let canAccessAttendance = false;
     let canAccessTools = false;
     let feedbackModuleAccess = false;
+    let vehicleRoles = ['user'];
     let canAccessWorkplace = true;
     let workplaceSections = null;
     let canAccessCentralPortal = false;
@@ -1049,6 +1056,12 @@ module.exports = function createAdminRoutes(deps) {
         feedbackModuleAccess = true;
       }
 
+      if (targetUser && Array.isArray(targetUser.vehicleRoles)) {
+        vehicleRoles = targetUser.vehicleRoles;
+      } else if (targetUser && (targetUser.username === '2668' || targetUser.role === 'superadmin' || targetUser.role === 'admin')) {
+        vehicleRoles = ['user', 'gma', 'vi'];
+      }
+
       if (targetUser && targetUser.canAccessWorkplace !== undefined) {
         canAccessWorkplace = Boolean(targetUser.canAccessWorkplace);
       }
@@ -1078,6 +1091,7 @@ module.exports = function createAdminRoutes(deps) {
       canAccessAttendance,
       canAccessTools,
       feedbackModuleAccess,
+      vehicleRoles,
       canAccessWorkplace,
       workplaceSections,
       canAccessCentralPortal,

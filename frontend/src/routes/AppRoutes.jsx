@@ -15,6 +15,7 @@ import { DashboardPage } from '../pages/dashboard/DashboardPage';
 import { PersonalLinksPage } from '../pages/personal-links/PersonalLinksPage';
 import { WorkplacePage } from '../pages/workplace/WorkplacePage';
 import { ToolsPage } from '../pages/tools/ToolsPage';
+import { VehicleManagementPage } from '../pages/vehicles/VehicleManagementPage';
 import { PublicFeedbackPage } from '../pages/feedback/PublicFeedbackPage';
 import { FeedbackAdminPage } from '../pages/feedback/FeedbackAdminPage';
 import { ExtensionPage } from '../pages/ext/ExtensionPage';
@@ -58,6 +59,7 @@ export function AppRoutes() {
           <Route element={<RequireWorkplaceAccess />}>
             <Route path="/workplace" element={<WorkplacePage />} />
           </Route>
+          <Route path="/vehicles" element={<VehicleManagementPage />} />
           <Route element={<RequireToolsAccess />}>
             <Route path="/tools" element={<ToolsPage />} />
           </Route>

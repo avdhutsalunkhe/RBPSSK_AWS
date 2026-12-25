@@ -5,6 +5,7 @@ import {
   BookmarkCheck,
   Briefcase,
   Wrench,
+  Car,
   QrCode,
   ShieldCheck,
   Lock,
@@ -112,6 +113,16 @@ export function AppSidebar({ isOpen, onClose }) {
                   </span>
                 </NavLink>
               )}
+
+              <NavLink to="/vehicles" onClick={onClose} className={navItemClass}>
+                <div className="flex items-center gap-3">
+                  <Car className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
+                  <span>{lang === 'mr' ? 'वाहन व्यवस्थापन' : 'Vehicle Dispatch'}</span>
+                </div>
+                <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                  3-Mod
+                </span>
+              </NavLink>
 
               {hasToolsAccess && (
                 <NavLink to="/tools" onClick={onClose} className={navItemClass}>
