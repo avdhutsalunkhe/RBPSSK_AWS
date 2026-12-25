@@ -28,10 +28,10 @@ export function AppSidebar({ isOpen, onClose }) {
     return () => window.removeEventListener('rbpssk:lang', onLang);
   }, []);
   const isSuperAdmin = user?.role === 'superadmin' || user?.username === '2668';
-  const isPrivileged = isSuperAdmin || user?.role === 'admin';
   const hasToolsAccess = isSuperAdmin || user?.canAccessTools === true;
   const hasFeedbackAccess = isSuperAdmin || user?.feedbackModuleAccess === true;
-  const hasWorkplaceAccess = isPrivileged || user?.canAccessWorkplace !== false;
+  const hasWorkplaceAccess = isSuperAdmin || user?.canAccessWorkplace !== false;
+  const hasVehicleAccess = isSuperAdmin || (Array.isArray(user?.vehicleRoles) ? user.vehicleRoles.length > 0 : true);
 
   const formatSeconds = (sec) => {
     const m = Math.floor(sec / 60);
@@ -114,15 +114,17 @@ export function AppSidebar({ isOpen, onClose }) {
                 </NavLink>
               )}
 
-              <NavLink to="/vehicles" onClick={onClose} className={navItemClass}>
-                <div className="flex items-center gap-3">
-                  <Car className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
-                  <span>{lang === 'mr' ? 'वाहन व्यवस्थापन' : 'Vehicle Dispatch'}</span>
-                </div>
-                <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  3-Mod
-                </span>
-              </NavLink>
+              {hasVehicleAccess && (
+                <NavLink to="/vehicles" onClick={onClose} className={navItemClass}>
+                  <div className="flex items-center gap-3">
+                    <Car className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
+                    <span>{lang === 'mr' ? 'वाहन व्यवस्थापन' : 'Vehicle Dispatch'}</span>
+                  </div>
+                  <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
+                    3-Mod
+                  </span>
+                </NavLink>
+              )}
 
               {hasToolsAccess && (
                 <NavLink to="/tools" onClick={onClose} className={navItemClass}>

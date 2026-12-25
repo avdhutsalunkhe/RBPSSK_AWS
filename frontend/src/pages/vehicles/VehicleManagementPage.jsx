@@ -54,10 +54,10 @@ export function VehicleManagementPage() {
   const { user } = useAuth();
   const { showToast } = useToast();
 
-  const isPrivileged = user?.role === 'superadmin' || user?.username === '2668' || user?.role === 'admin';
-  const roles = isPrivileged
+  const isSuperAdmin = user?.role === 'superadmin' || user?.username === '2668';
+  const roles = isSuperAdmin
     ? ['user', 'gma', 'vi']
-    : (Array.isArray(user?.vehicleRoles) ? user.vehicleRoles : ['user']);
+    : (Array.isArray(user?.vehicleRoles) ? user.vehicleRoles : (user?.role === 'admin' ? ['user', 'gma', 'vi'] : ['user']));
 
   const canUser = roles.includes('user');
   const canGma = roles.includes('gma');

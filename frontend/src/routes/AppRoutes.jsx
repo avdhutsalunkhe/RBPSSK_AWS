@@ -4,6 +4,7 @@ import { RequireAuth } from './RequireAuth';
 import { RequireAdmin } from './RequireAdmin';
 import { RequireToolsAccess } from './RequireToolsAccess';
 import { RequireWorkplaceAccess } from './RequireWorkplaceAccess';
+import { RequireVehicleAccess } from './RequireVehicleAccess';
 import { RequireFeedbackAccess } from './RequireFeedbackAccess';
 import { PublicOnly } from './PublicOnly';
 import { AppLayout } from '../components/layout/AppLayout';
@@ -59,7 +60,9 @@ export function AppRoutes() {
           <Route element={<RequireWorkplaceAccess />}>
             <Route path="/workplace" element={<WorkplacePage />} />
           </Route>
-          <Route path="/vehicles" element={<VehicleManagementPage />} />
+          <Route element={<RequireVehicleAccess />}>
+            <Route path="/vehicles" element={<VehicleManagementPage />} />
+          </Route>
           <Route element={<RequireToolsAccess />}>
             <Route path="/tools" element={<ToolsPage />} />
           </Route>
