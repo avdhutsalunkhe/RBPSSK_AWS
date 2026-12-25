@@ -82,6 +82,7 @@ export function FeedbackAdminPage() {
   const [activeTab, setActiveTab] = useState('dashboard');
 
   const [dashboard, setDashboard] = useState(null);
+  const [recentFeedback, setRecentFeedback] = useState([]);
   const [forms, setForms] = useState([]);
   const [newTitle, setNewTitle] = useState('');
   const [creating, setCreating] = useState(false);
@@ -131,8 +132,12 @@ export function FeedbackAdminPage() {
 
   const loadDashboard = async () => {
     try {
-      const data = await api.get('/api/feedback/dashboard');
+      const [data, recent] = await Promise.all([
+        api.get('/api/feedback/dashboard'),
+        api.get('/api/feedback/reports/responses?limit=5&page=1')
+      ]);
       setDashboard(data);
+      setRecentFeedback(recent.items || []);
     } catch {}
   };
 
@@ -431,10 +436,11 @@ export function FeedbackAdminPage() {
         </div>
       </div>
 
-      {/* 1. DASHBOARD TAB */}
+      {/* 1. COMPACT DASHBOARD TAB */}
       {activeTab === 'dashboard' && (
-        <div className="space-y-6">
-          <div className="auto-grid-cards gap-4">
+        <div className="space-y-4">
+          {/* Compact 8-KPI Strip */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 xl:grid-cols-8 gap-2.5">
             {[
               { label: t.totalForms, val: kpis.totalForms ?? 0, color: 'text-surface-900' },
               { label: t.activeForms, val: kpis.activeForms ?? 0, color: 'text-emerald-600' },
@@ -445,30 +451,57 @@ export function FeedbackAdminPage() {
               { label: t.fiveStar, val: kpis.fiveStarCount ?? 0, color: 'text-emerald-600' },
               { label: t.oneStar, val: kpis.oneStarCount ?? 0, color: 'text-rose-600' }
             ].map((k) => (
-              <div key={k.label} className="bg-white rounded-2xl p-5 border border-surface-200/80 shadow-card">
-                <p className="text-xs font-semibold text-surface-500">{k.label}</p>
-                <p className={`text-2xl font-extrabold mt-1 ${k.color}`}>{k.val}</p>
+              <div key={k.label} className="bg-white rounded-2xl p-3.5 border border-surface-200/80 shadow-card">
+                <p className="text-[11px] font-semibold text-surface-500 truncate">{k.label}</p>
+                <p className={`text-xl font-extrabold mt-0.5 ${k.color}`}>{k.val}</p>
               </div>
             ))}
           </div>
 
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            <div className="bg-white rounded-3xl p-[clamp(1rem,2vw,1.5rem)] border border-surface-200/80 shadow-card min-w-0">
-              <h3 className="text-sm font-bold text-surface-900 mb-3">Rating Distribution (1–5★)</h3>
-              <div className="relative w-full h-[clamp(13rem,28vh,18rem)]"><canvas ref={ratingChartRef} /></div>
+          {/* Compact 4-Chart Row */}
+          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
+            <div className="bg-white rounded-2xl p-4 border border-surface-200/80 shadow-card min-w-0">
+              <h3 className="text-xs font-bold text-surface-900 mb-2">Rating Distribution (1–5★)</h3>
+              <div className="relative w-full h-[11.5rem]"><canvas ref={ratingChartRef} /></div>
             </div>
-            <div className="bg-white rounded-3xl p-[clamp(1rem,2vw,1.5rem)] border border-surface-200/80 shadow-card min-w-0">
-              <h3 className="text-sm font-bold text-surface-900 mb-3">Sentiment Split (Positive / Neutral / Negative)</h3>
-              <div className="relative w-full max-w-xs mx-auto h-[clamp(13rem,28vh,18rem)]"><canvas ref={sentimentChartRef} /></div>
+            <div className="bg-white rounded-2xl p-4 border border-surface-200/80 shadow-card min-w-0">
+              <h3 className="text-xs font-bold text-surface-900 mb-2">Sentiment Split</h3>
+              <div className="relative w-full h-[11.5rem]"><canvas ref={sentimentChartRef} /></div>
             </div>
-            <div className="bg-white rounded-3xl p-[clamp(1rem,2vw,1.5rem)] border border-surface-200/80 shadow-card min-w-0">
-              <h3 className="text-sm font-bold text-surface-900 mb-3">Daily Submission Trend</h3>
-              <div className="relative w-full h-[clamp(13rem,28vh,18rem)]"><canvas ref={dailyChartRef} /></div>
+            <div className="bg-white rounded-2xl p-4 border border-surface-200/80 shadow-card min-w-0">
+              <h3 className="text-xs font-bold text-surface-900 mb-2">Daily Trend</h3>
+              <div className="relative w-full h-[11.5rem]"><canvas ref={dailyChartRef} /></div>
             </div>
-            <div className="bg-white rounded-3xl p-[clamp(1rem,2vw,1.5rem)] border border-surface-200/80 shadow-card min-w-0">
-              <h3 className="text-sm font-bold text-surface-900 mb-3">Form-Wise Comparison</h3>
-              <div className="relative w-full h-[clamp(13rem,28vh,18rem)]"><canvas ref={formChartRef} /></div>
+            <div className="bg-white rounded-2xl p-4 border border-surface-200/80 shadow-card min-w-0">
+              <h3 className="text-xs font-bold text-surface-900 mb-2">Form Comparison</h3>
+              <div className="relative w-full h-[11.5rem]"><canvas ref={formChartRef} /></div>
             </div>
+          </div>
+
+          {/* Compact Recent Feedback Strip */}
+          <div className="bg-white rounded-2xl p-4 border border-surface-200/80 shadow-card">
+            <div className="flex items-center justify-between mb-2.5">
+              <h3 className="text-xs font-bold text-surface-900">Recent Feedback</h3>
+              <button type="button" onClick={() => setActiveTab('reports')} className="text-[11px] font-bold text-orange-600 hover:underline">
+                View All →
+              </button>
+            </div>
+            {recentFeedback.length === 0 ? (
+              <p className="text-xs text-surface-400 py-2">No feedback received yet.</p>
+            ) : (
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
+                {recentFeedback.map((r) => (
+                  <div key={r._id} className="p-3 rounded-xl bg-surface-50 border border-surface-200/80 text-xs space-y-1 min-w-0">
+                    <div className="flex items-center justify-between gap-1">
+                      <span className="font-bold text-surface-900 truncate">{r.customerName}</span>
+                      <span className="font-extrabold text-orange-600 shrink-0">{r.rating}★</span>
+                    </div>
+                    <p className="text-[11px] text-surface-500 truncate">{r.formTitle}</p>
+                    {r.note && <p className="text-[11px] text-surface-600 truncate">{r.note}</p>}
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         </div>
       )}
