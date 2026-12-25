@@ -78,7 +78,8 @@ export function VehicleManagementPage() {
     work: '',
     passengerCount: 1,
     requiredDate: '',
-    requiredTime: '09:00'
+    requiredStartTime: '09:00',
+    requiredEndTime: '18:00'
   });
   const [locations, setLocations] = useState(['']);
   const [myRequests, setMyRequests] = useState([]);
@@ -171,7 +172,7 @@ export function VehicleManagementPage() {
     try {
       await api.post('/api/vehicles/requests', { ...bookingForm, locations: cleanLocs });
       showToast('Vehicle booking request submitted to GMA!', 'success');
-      setBookingForm((p) => ({ ...p, work: '', passengerCount: 1, requiredDate: '', requiredTime: '09:00' }));
+      setBookingForm((p) => ({ ...p, work: '', passengerCount: 1, requiredDate: '', requiredStartTime: '09:00', requiredEndTime: '18:00' }));
       setLocations(['']);
       loadMyRequests();
     } catch (err) {
@@ -331,30 +332,49 @@ export function VehicleManagementPage() {
               onChange={(e) => setBookingForm((p) => ({ ...p, work: e.target.value }))}
               className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
             />
-            <div className="grid grid-cols-3 gap-2">
-              <input
-                type="date"
-                required
-                value={bookingForm.requiredDate}
-                onChange={(e) => setBookingForm((p) => ({ ...p, requiredDate: e.target.value }))}
-                className="px-3 py-2 rounded-xl border border-surface-200 text-xs"
-              />
-              <input
-                type="time"
-                required
-                value={bookingForm.requiredTime}
-                onChange={(e) => setBookingForm((p) => ({ ...p, requiredTime: e.target.value }))}
-                className="px-3 py-2 rounded-xl border border-surface-200 text-xs"
-              />
-              <input
-                type="number"
-                min={1}
-                max={50}
-                placeholder="Passengers"
-                value={bookingForm.passengerCount}
-                onChange={(e) => setBookingForm((p) => ({ ...p, passengerCount: e.target.value }))}
-                className="px-3 py-2 rounded-xl border border-surface-200 text-xs"
-              />
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-surface-600 mb-1">Date *</label>
+                <input
+                  type="date"
+                  required
+                  value={bookingForm.requiredDate}
+                  onChange={(e) => setBookingForm((p) => ({ ...p, requiredDate: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-surface-600 mb-1">Start Time *</label>
+                <input
+                  type="time"
+                  required
+                  value={bookingForm.requiredStartTime}
+                  onChange={(e) => setBookingForm((p) => ({ ...p, requiredStartTime: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-surface-600 mb-1">End Time *</label>
+                <input
+                  type="time"
+                  required
+                  value={bookingForm.requiredEndTime}
+                  onChange={(e) => setBookingForm((p) => ({ ...p, requiredEndTime: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-surface-600 mb-1">Passengers</label>
+                <input
+                  type="number"
+                  min={1}
+                  max={50}
+                  placeholder="Passengers"
+                  value={bookingForm.passengerCount}
+                  onChange={(e) => setBookingForm((p) => ({ ...p, passengerCount: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+                />
+              </div>
             </div>
 
             {/* Multiple Locations */}
@@ -421,7 +441,9 @@ export function VehicleManagementPage() {
                         <span>{(r.locations || []).join(' → ')}</span>
                       </p>
                       <p className="text-surface-500">
-                        {r.requiredDate} {r.requiredTime} · {r.requester?.passengerCount} pax · {r.requester?.work}
+                        {r.requiredDate} · Start: <strong>{r.requiredStartTime || r.requiredTime}</strong>
+                        {r.requiredEndTime ? <> · End: <strong>{r.requiredEndTime}</strong></> : null}
+                        {' '}· {r.requester?.passengerCount} pax · {r.requester?.work}
                       </p>
 
                       {/* Status Stepper */}

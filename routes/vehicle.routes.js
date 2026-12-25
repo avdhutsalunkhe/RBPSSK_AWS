@@ -181,7 +181,7 @@ module.exports = function createVehicleRoutes(deps) {
   // ==========================================
   router.post('/requests', requireVehicleRole('user'), async (req, res) => {
     await migrateLegacyVehiclesIfNeeded();
-    const { name, position, work, passengerCount, locations, requiredDate, requiredTime } = req.body || {};
+    const { name, position, work, passengerCount, locations, requiredDate, requiredTime, requiredStartTime, requiredEndTime } = req.body || {};
     const cleanLocations = Array.isArray(locations)
       ? locations.map((l) => String(l || '').trim()).filter(Boolean)
       : [String(locations || '').trim()].filter(Boolean);
@@ -189,6 +189,9 @@ module.exports = function createVehicleRoutes(deps) {
     if (!cleanLocations.length || !requiredDate) {
       return res.status(400).json({ error: 'At least one location and required date are mandatory.' });
     }
+
+    const startTimeVal = String(requiredStartTime || requiredTime || '09:00').trim();
+    const endTimeVal = String(requiredEndTime || '').trim();
 
     const mongoDb = await getMongo();
     const year = new Date().getFullYear();
@@ -210,7 +213,9 @@ module.exports = function createVehicleRoutes(deps) {
       },
       locations: cleanLocations,
       requiredDate: String(requiredDate).trim(),
-      requiredTime: String(requiredTime || '09:00').trim(),
+      requiredTime: startTimeVal,
+      requiredStartTime: startTimeVal,
+      requiredEndTime: endTimeVal,
       gmaReview: {
         forwardedToViAt: null,
         forwardedBy: null,
