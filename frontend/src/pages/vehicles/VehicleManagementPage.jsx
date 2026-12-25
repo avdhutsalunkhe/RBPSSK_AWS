@@ -442,6 +442,12 @@ export function VehicleManagementPage() {
                           <p className="text-surface-600">
                             Driver: {r.dispatch.driverName} · {r.dispatch.driverPhone}
                           </p>
+                          {r.dispatch.outTime && (
+                            <p className="text-surface-600">
+                              Start Time: <strong>{r.dispatch.outTime}</strong>
+                              {r.dispatch.inTime ? <> · End Time: <strong>{r.dispatch.inTime}</strong></> : null}
+                            </p>
+                          )}
                           {r.dispatch.totalDistanceKm !== null && r.dispatch.totalDistanceKm !== undefined && (
                             <p className="font-bold text-emerald-700">Total Distance: {r.dispatch.totalDistanceKm} km</p>
                           )}
@@ -617,7 +623,8 @@ export function VehicleManagementPage() {
                     {r.dispatch?.vehicleNo && (
                       <p className="text-surface-700 font-semibold">
                         {r.dispatch.vehicleNo} · Driver: {r.dispatch.driverName} · Start Meter: {r.dispatch.startMeterReading}
-                        {r.dispatch.endMeterReading !== null && ` → End Meter: ${r.dispatch.endMeterReading} (${r.dispatch.totalDistanceKm} km)`}
+                        {r.dispatch.outTime && ` (${r.dispatch.outTime})`}
+                        {r.dispatch.endMeterReading !== null && ` → End Meter: ${r.dispatch.endMeterReading}${r.dispatch.inTime ? ` (${r.dispatch.inTime})` : ''} (${r.dispatch.totalDistanceKm} km)`}
                       </p>
                     )}
                   </div>
@@ -627,7 +634,8 @@ export function VehicleManagementPage() {
                         type="button"
                         onClick={() => {
                           setStartModal(r);
-                          setStartForm({ vehicleId: '', driverId: '', startMeterReading: '', outTime: '', photo: null });
+                          const nowTime = new Date().toTimeString().slice(0, 5);
+                          setStartForm({ vehicleId: '', driverId: '', startMeterReading: '', outTime: nowTime, photo: null });
                         }}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 text-white font-semibold"
                       >
@@ -639,7 +647,8 @@ export function VehicleManagementPage() {
                         type="button"
                         onClick={() => {
                           setEndModal(r);
-                          setEndForm({ endMeterReading: '', inTime: '', photo: null });
+                          const nowTime = new Date().toTimeString().slice(0, 5);
+                          setEndForm({ endMeterReading: '', inTime: nowTime, photo: null });
                         }}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-semibold"
                       >
@@ -800,7 +809,16 @@ export function VehicleManagementPage() {
               <option value="">Select Driver *</option>
               {driverMasters.map((d) => <option key={d._id} value={d._id}>{d.driverName} ({d.phoneNumber}) [{d.status}]</option>)}
             </select>
-            <input type="number" required placeholder="Start Meter Reading (km) *" value={startForm.startMeterReading} onChange={(e) => setStartForm((p) => ({ ...p, startMeterReading: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-surface-600 mb-1">Starting Time *</label>
+                <input type="time" required value={startForm.outTime} onChange={(e) => setStartForm((p) => ({ ...p, outTime: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-surface-600 mb-1">Start Meter (km) *</label>
+                <input type="number" required placeholder="e.g. 45200" value={startForm.startMeterReading} onChange={(e) => setStartForm((p) => ({ ...p, startMeterReading: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+              </div>
+            </div>
             <div>
               <label className="block text-xs font-bold text-surface-700 mb-1">Start Odometer Photo</label>
               <input type="file" accept="image/*" capture="environment" onChange={(e) => setStartForm((p) => ({ ...p, photo: e.target.files?.[0] || null }))} className="text-xs" />
@@ -819,7 +837,16 @@ export function VehicleManagementPage() {
               <button type="button" onClick={() => setEndModal(null)}><X className="w-4 h-4" /></button>
             </div>
             <p className="text-xs text-surface-500">Start Meter: <strong>{endModal.dispatch?.startMeterReading} km</strong></p>
-            <input type="number" required min={endModal.dispatch?.startMeterReading || 0} placeholder="End Meter Reading (km) *" value={endForm.endMeterReading} onChange={(e) => setEndForm((p) => ({ ...p, endMeterReading: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <label className="block text-[11px] font-bold text-surface-600 mb-1">End Time *</label>
+                <input type="time" required value={endForm.inTime} onChange={(e) => setEndForm((p) => ({ ...p, inTime: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-surface-600 mb-1">End Meter (km) *</label>
+                <input type="number" required min={endModal.dispatch?.startMeterReading || 0} placeholder="e.g. 45285" value={endForm.endMeterReading} onChange={(e) => setEndForm((p) => ({ ...p, endMeterReading: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+              </div>
+            </div>
             {endForm.endMeterReading && Number(endForm.endMeterReading) >= Number(endModal.dispatch?.startMeterReading || 0) && (
               <p className="text-xs font-bold text-emerald-700">
                 Calculated Distance: {(Number(endForm.endMeterReading) - Number(endModal.dispatch?.startMeterReading || 0)).toFixed(2)} km
