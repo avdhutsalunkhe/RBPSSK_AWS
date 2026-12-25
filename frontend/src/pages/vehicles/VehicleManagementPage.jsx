@@ -96,6 +96,8 @@ export function VehicleManagementPage() {
   const [driverMasters, setDriverMasters] = useState([]);
 
   // VI Modals & Forms
+  const [viYesModal, setViYesModal] = useState(null);
+  const [viYesForm, setViYesForm] = useState({ vehicleId: '', driverId: '', remarks: '' });
   const [startModal, setStartModal] = useState(null);
   const [startForm, setStartForm] = useState({ vehicleId: '', driverId: '', startMeterReading: '', outTime: '', photo: null });
   const [endModal, setEndModal] = useState(null);
@@ -188,13 +190,30 @@ export function VehicleManagementPage() {
     }
   };
 
-  const handleViReply = async (id, availability) => {
-    const remarks = availability === 'NO'
-      ? window.prompt('Reason for unavailability:', '') || 'Vehicle not available'
-      : (window.prompt('Remarks (optional):', '') || '');
+  const handleViReplyNo = async (id) => {
+    const remarks = window.prompt('Reason for unavailability:', '') || 'Vehicle not available';
     try {
-      await api.patch(`/api/vehicles/requests/${id}/vi-reply`, { availability, remarks });
-      showToast(`Replied ${availability} to GMA!`, 'success');
+      await api.patch(`/api/vehicles/requests/${id}/vi-reply`, { availability: 'NO', remarks });
+      showToast('Replied NO to GMA!', 'success');
+      loadViAll();
+    } catch (err) {
+      showToast(err.message || 'Failed to send reply', 'error');
+    }
+  };
+
+  const handleViReplyYesSubmit = async (e) => {
+    e.preventDefault();
+    if (!viYesModal) return;
+    try {
+      await api.patch(`/api/vehicles/requests/${viYesModal._id}/vi-reply`, {
+        availability: 'YES',
+        vehicleId: viYesForm.vehicleId,
+        driverId: viYesForm.driverId,
+        remarks: viYesForm.remarks
+      });
+      showToast('Replied YES with allotted vehicle!', 'success');
+      setViYesModal(null);
+      setViYesForm({ vehicleId: '', driverId: '', remarks: '' });
       loadViAll();
     } catch (err) {
       showToast(err.message || 'Failed to send reply', 'error');
@@ -432,11 +451,13 @@ export function VehicleManagementPage() {
                       {r.dispatch?.vehicleNo && (
                         <div className="p-2.5 rounded-xl bg-white border border-surface-200 text-[11px] space-y-0.5">
                           <p className="font-bold text-surface-900">
-                            Vehicle: {r.dispatch.vehicleNo} ({r.dispatch.vehicleModel})
+                            Allotted Vehicle: {r.dispatch.vehicleNo} ({r.dispatch.vehicleModel})
                           </p>
-                          <p className="text-surface-600">
-                            Driver: {r.dispatch.driverName} · {r.dispatch.driverPhone}
-                          </p>
+                          {r.dispatch.driverName && (
+                            <p className="text-surface-600">
+                              Driver: {r.dispatch.driverName}{r.dispatch.driverPhone ? ` · ${r.dispatch.driverPhone}` : ''}
+                            </p>
+                          )}
                           {r.dispatch.outTime && (
                             <p className="text-surface-600">
                               Start Time: <strong>{r.dispatch.outTime}</strong>
@@ -503,7 +524,9 @@ export function VehicleManagementPage() {
                     </p>
                     {r.viResponse?.availability && (
                       <p className={`font-bold ${r.viResponse.availability === 'YES' ? 'text-emerald-700' : 'text-rose-700'}`}>
-                        VI Reply: {r.viResponse.availability} {r.viResponse.remarks ? `(${r.viResponse.remarks})` : ''}
+                        VI Reply: {r.viResponse.availability}
+                        {r.dispatch?.vehicleNo ? ` · Allotted: ${r.dispatch.vehicleNo} (${r.dispatch.vehicleModel})` : ''}
+                        {r.viResponse.remarks ? ` (${r.viResponse.remarks})` : ''}
                       </p>
                     )}
                     {r.dispatch?.totalDistanceKm !== null && r.dispatch?.totalDistanceKm !== undefined && (
@@ -588,10 +611,17 @@ export function VehicleManagementPage() {
                       <p className="text-surface-500">{r.requiredDate} {r.requiredTime} · {r.requester?.passengerCount} pax</p>
                     </div>
                     <div className="flex gap-2">
-                      <button type="button" onClick={() => handleViReply(r._id, 'YES')} className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-semibold">
-                        Reply YES (Available)
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setViYesModal(r);
+                          setViYesForm({ vehicleId: '', driverId: '', remarks: '' });
+                        }}
+                        className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-semibold"
+                      >
+                        Reply YES &amp; Allot Vehicle
                       </button>
-                      <button type="button" onClick={() => handleViReply(r._id, 'NO')} className="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-semibold">
+                      <button type="button" onClick={() => handleViReplyNo(r._id)} className="px-3 py-1.5 rounded-xl bg-rose-600 text-white font-semibold">
                         Reply NO
                       </button>
                     </div>
@@ -629,7 +659,13 @@ export function VehicleManagementPage() {
                         onClick={() => {
                           setStartModal(r);
                           const nowTime = new Date().toTimeString().slice(0, 5);
-                          setStartForm({ vehicleId: '', driverId: '', startMeterReading: '', outTime: nowTime, photo: null });
+                          setStartForm({
+                            vehicleId: r.dispatch?.vehicleId || '',
+                            driverId: r.dispatch?.driverId || '',
+                            startMeterReading: '',
+                            outTime: nowTime,
+                            photo: null
+                          });
                         }}
                         className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-blue-600 text-white font-semibold"
                       >
@@ -728,6 +764,44 @@ export function VehicleManagementPage() {
               </div>
             </div>
           )}
+        </div>
+      )}
+
+      {/* VI REPLY YES & ALLOT VEHICLE MODAL */}
+      {viYesModal && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 overflow-y-auto">
+          <form onSubmit={handleViReplyYesSubmit} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4 my-auto">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-bold text-surface-900">Allot Vehicle &amp; Reply YES: {viYesModal.requestCode}</h3>
+              <button type="button" onClick={() => setViYesModal(null)}><X className="w-4 h-4" /></button>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-surface-600 mb-1">Allot Vehicle *</label>
+              <select required value={viYesForm.vehicleId} onChange={(e) => setViYesForm((p) => ({ ...p, vehicleId: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs">
+                <option value="">Select Vehicle *</option>
+                {vehicleMasters.map((v) => (
+                  <option key={v._id} value={v._id}>{v.vehicleNo} — {v.typeModel} ({v.sittingCapacity} seats) [{v.status}]</option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-surface-600 mb-1">Driver (Optional)</label>
+              <select value={viYesForm.driverId} onChange={(e) => setViYesForm((p) => ({ ...p, driverId: e.target.value }))} className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs">
+                <option value="">Select Driver (Optional)</option>
+                {driverMasters.map((d) => (
+                  <option key={d._id} value={d._id}>{d.driverName} ({d.phoneNumber}) [{d.status}]</option>
+                ))}
+              </select>
+            </div>
+            <input
+              type="text"
+              placeholder="Remarks (optional)"
+              value={viYesForm.remarks}
+              onChange={(e) => setViYesForm((p) => ({ ...p, remarks: e.target.value }))}
+              className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+            />
+            <Button type="submit" size="sm">Confirm YES &amp; Allot Vehicle</Button>
+          </form>
         </div>
       )}
 

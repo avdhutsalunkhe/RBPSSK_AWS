@@ -399,6 +399,7 @@ module.exports = function createVehicleRoutes(deps) {
     const availability = req.body?.availability === 'YES' ? 'YES' : req.body?.availability === 'NO' ? 'NO' : null;
     if (!availability) return res.status(400).json({ error: 'Availability must be YES or NO.' });
     const remarks = String(req.body?.remarks || '').trim();
+    const { vehicleId, driverId } = req.body || {};
     const nextStatus = availability === 'YES' ? 'VI_YES' : 'VI_NO';
     const now = new Date();
 
@@ -409,16 +410,32 @@ module.exports = function createVehicleRoutes(deps) {
       if (existing.status !== 'SENT_TO_VI') {
         return res.status(400).json({ error: `Cannot reply on status ${existing.status}` });
       }
-      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
-        $set: {
-          status: nextStatus,
-          'viResponse.availability': availability,
-          'viResponse.respondedBy': req.user.displayName || req.user.username,
-          'viResponse.respondedAt': now,
-          'viResponse.remarks': remarks,
-          updatedAt: now
+      const updateSet = {
+        status: nextStatus,
+        'viResponse.availability': availability,
+        'viResponse.respondedBy': req.user.displayName || req.user.username,
+        'viResponse.respondedAt': now,
+        'viResponse.remarks': remarks,
+        updatedAt: now
+      };
+      if (availability === 'YES' && vehicleId) {
+        const vm = await mongoDb.collection('vehicle_masters').findOne(idQuery(vehicleId));
+        if (vm) {
+          updateSet['dispatch.vehicleId'] = toIdStr(vm._id);
+          updateSet['dispatch.vehicleNo'] = vm.vehicleNo;
+          updateSet['dispatch.vehicleModel'] = vm.typeModel;
+          updateSet['dispatch.sittingCapacity'] = vm.sittingCapacity;
         }
-      });
+      }
+      if (availability === 'YES' && driverId) {
+        const dm = await mongoDb.collection('driver_masters').findOne(idQuery(driverId));
+        if (dm) {
+          updateSet['dispatch.driverId'] = toIdStr(dm._id);
+          updateSet['dispatch.driverName'] = dm.driverName;
+          updateSet['dispatch.driverPhone'] = dm.phoneNumber;
+        }
+      }
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), { $set: updateSet });
     } else {
       const list = await readJsonFile(REQUESTS_FILE, []);
       const item = list.find((r) => String(r._id) === String(req.params.id));
