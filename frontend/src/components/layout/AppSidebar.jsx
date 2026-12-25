@@ -108,9 +108,6 @@ export function AppSidebar({ isOpen, onClose }) {
                     <Briefcase className="w-4 h-4 text-surface-500 group-hover:text-brand-600 transition-colors" />
                     <span>{t(lang, 'workplaceHub')}</span>
                   </div>
-                  <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 border border-indigo-200">
-                    All-in-One
-                  </span>
                 </NavLink>
               )}
 
@@ -120,9 +117,6 @@ export function AppSidebar({ isOpen, onClose }) {
                     <Car className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
                     <span>{lang === 'mr' ? 'वाहन व्यवस्थापन' : 'Vehicle Dispatch'}</span>
                   </div>
-                  <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                    3-Mod
-                  </span>
                 </NavLink>
               )}
 
@@ -132,9 +126,6 @@ export function AppSidebar({ isOpen, onClose }) {
                     <Wrench className="w-4 h-4 text-surface-500 group-hover:text-amber-600 transition-colors" />
                     <span>{t(lang, 'tools')}</span>
                   </div>
-                  <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-amber-50 text-amber-700 border border-amber-200">
-                    Utility
-                  </span>
                 </NavLink>
               )}
 
@@ -144,9 +135,6 @@ export function AppSidebar({ isOpen, onClose }) {
                     <QrCode className="w-4 h-4 text-surface-500 group-hover:text-orange-600 transition-colors" />
                     <span>{lang === 'mr' ? 'QR अभिप्राय' : 'Feedback & QR'}</span>
                   </div>
-                  <span className="text-[0.625rem] font-bold px-2 py-0.5 rounded-full bg-orange-50 text-orange-700 border border-orange-200">
-                    QR
-                  </span>
                 </NavLink>
               )}
             </nav>
