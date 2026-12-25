@@ -31,6 +31,17 @@ module.exports = function createFeedbackModule(deps) {
   const QR_DIR = path.join(FEEDBACK_DIR, 'qrs');
   const LOGO_DIR = path.join(FEEDBACK_DIR, 'logos');
   const FONT_PATH = path.join(__dirname, '..', 'assets', 'fonts', 'NotoSansDevanagari.ttf');
+  const DEFAULT_LOGO_PATH = path.join(__dirname, '..', 'assets', 'images', 'default-rbpssk-logo.png');
+
+  function getEffectiveLogoPath(settingsDoc) {
+    if (settingsDoc?.logoPath && fs.existsSync(settingsDoc.logoPath)) {
+      return settingsDoc.logoPath;
+    }
+    if (fs.existsSync(DEFAULT_LOGO_PATH)) {
+      return DEFAULT_LOGO_PATH;
+    }
+    return null;
+  }
 
   const FORMS_FALLBACK = path.join(FEEDBACK_DIR, 'forms.json');
   const RESPONSES_FALLBACK = path.join(FEEDBACK_DIR, 'responses.json');
@@ -188,7 +199,7 @@ module.exports = function createFeedbackModule(deps) {
     });
 
     const outPath = path.join(QR_DIR, `qr_${hexToken}.png`);
-    const logoPath = settingsDoc?.logoPath;
+    const logoPath = getEffectiveLogoPath(settingsDoc);
 
     if (logoPath && fs.existsSync(logoPath)) {
       try {
@@ -357,11 +368,12 @@ module.exports = function createFeedbackModule(deps) {
 
   publicRouter.get('/logo/image', async (req, res) => {
     const settings = await getSettings();
-    if (!settings?.logoPath || !fs.existsSync(settings.logoPath)) {
+    const effectiveLogo = getEffectiveLogoPath(settings);
+    if (!effectiveLogo) {
       return res.status(404).end();
     }
     res.setHeader('Cache-Control', 'public, max-age=300');
-    res.sendFile(path.resolve(settings.logoPath));
+    res.sendFile(path.resolve(effectiveLogo));
   });
 
   publicRouter.get('/:hexToken', async (req, res) => {
@@ -377,12 +389,13 @@ module.exports = function createFeedbackModule(deps) {
       return res.status(410).json({ error: 'This feedback form is currently inactive.', errorMr: 'हा अभिप्राय फॉर्म सध्या बंद आहे.' });
     }
     const settings = await getSettings();
+    const effectiveLogo = getEffectiveLogoPath(settings);
     res.json({
       title: form.title,
       hexToken: form.hexToken,
       organizationName: settings.organizationName || '',
-      hasLogo: Boolean(settings.logoPath && fs.existsSync(settings.logoPath)),
-      logoUrl: settings.logoPath && fs.existsSync(settings.logoPath) ? '/api/public/feedback/logo/image' : null,
+      hasLogo: Boolean(effectiveLogo),
+      logoUrl: effectiveLogo ? '/api/public/feedback/logo/image' : null,
       defaultLanguage: settings.defaultLanguage || 'mr'
     });
   });
@@ -713,9 +726,10 @@ module.exports = function createFeedbackModule(deps) {
       doc.font(FONT_PATH);
     }
 
-    if (settings.logoPath && fs.existsSync(settings.logoPath)) {
+    const posterLogo = getEffectiveLogoPath(settings);
+    if (posterLogo) {
       try {
-        doc.image(settings.logoPath, (doc.page.width - 70) / 2, 45, { fit: [70, 70] });
+        doc.image(posterLogo, (doc.page.width - 70) / 2, 45, { fit: [70, 70] });
         doc.moveDown(4.5);
       } catch {}
     }
@@ -826,9 +840,10 @@ module.exports = function createFeedbackModule(deps) {
       doc.font(FONT_PATH);
     }
 
-    if (settings.logoPath && fs.existsSync(settings.logoPath)) {
+    const pdfLogo = getEffectiveLogoPath(settings);
+    if (pdfLogo) {
       try {
-        doc.image(settings.logoPath, 36, 30, { fit: [45, 45] });
+        doc.image(pdfLogo, 36, 30, { fit: [45, 45] });
       } catch {}
     }
 
@@ -912,10 +927,13 @@ module.exports = function createFeedbackModule(deps) {
   // Settings & Organization Logo
   protectedRouter.get('/settings', async (req, res) => {
     const s = await getSettings();
+    const effectiveLogo = getEffectiveLogoPath(s);
+    const isCustomLogo = Boolean(s.logoPath && fs.existsSync(s.logoPath));
     res.json({
       ...s,
-      hasLogo: Boolean(s.logoPath && fs.existsSync(s.logoPath)),
-      logoUrl: s.logoPath && fs.existsSync(s.logoPath) ? '/api/public/feedback/logo/image' : null
+      hasLogo: Boolean(effectiveLogo),
+      isCustomLogo,
+      logoUrl: effectiveLogo ? '/api/public/feedback/logo/image' : null
     });
   });
 

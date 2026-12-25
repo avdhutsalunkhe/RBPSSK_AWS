@@ -762,12 +762,17 @@ export function FeedbackAdminPage() {
               <div className="flex items-center gap-4 p-4 rounded-2xl bg-surface-50 border border-surface-200">
                 <img src={`${apiBase}${settings.logoUrl}?t=${Date.now()}`} alt="Org Logo" className="w-20 h-20 object-contain rounded-xl bg-white border border-surface-200 p-1" />
                 <div className="space-y-2">
+                  <p className="text-[11px] font-semibold text-surface-500">
+                    {settings.isCustomLogo ? 'Custom Uploaded Logo' : 'Default RBPSSK Logo (Active)'}
+                  </p>
                   <button type="button" onClick={() => logoInputRef.current?.click()} className="px-3 py-1.5 rounded-xl bg-orange-600 text-white text-xs font-semibold block">
-                    Replace Logo
+                    {settings.isCustomLogo ? 'Replace Logo' : 'Upload Custom Logo'}
                   </button>
-                  <button type="button" onClick={handleDeleteLogo} className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold block">
-                    Delete Logo
-                  </button>
+                  {settings.isCustomLogo && (
+                    <button type="button" onClick={handleDeleteLogo} className="px-3 py-1.5 rounded-xl bg-rose-50 text-rose-700 text-xs font-semibold block">
+                      Revert to Default Logo
+                    </button>
+                  )}
                 </div>
               </div>
             ) : (
