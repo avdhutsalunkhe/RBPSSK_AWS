@@ -94,8 +94,6 @@ export function VehicleManagementPage() {
   const [viQueue, setViQueue] = useState([]);
   const [vehicleMasters, setVehicleMasters] = useState([]);
   const [driverMasters, setDriverMasters] = useState([]);
-  const [maintRecords, setMaintRecords] = useState([]);
-  const [maintVehicleFilter, setMaintVehicleFilter] = useState('all');
 
   // VI Modals & Forms
   const [startModal, setStartModal] = useState(null);
@@ -105,17 +103,6 @@ export function VehicleManagementPage() {
 
   const [newVehicle, setNewVehicle] = useState({ vehicleNo: '', typeModel: '', sittingCapacity: 4 });
   const [newDriver, setNewDriver] = useState({ driverName: '', phoneNumber: '', licenseNo: '' });
-  const [newMaint, setNewMaint] = useState({
-    vehicleId: '',
-    serviceDate: '',
-    maintenanceType: 'Servicing',
-    description: '',
-    cost: '',
-    odometerReading: '',
-    nextServiceDate: '',
-    nextServiceKm: '',
-    billPhoto: null
-  });
 
   useEffect(() => {
     if (moduleTabs.length > 0 && !moduleTabs.some((m) => m.id === activeModule)) {
@@ -142,16 +129,14 @@ export function VehicleManagementPage() {
   const loadViAll = async () => {
     if (!canVi) return;
     try {
-      const [q, vm, dm, mn] = await Promise.all([
+      const [q, vm, dm] = await Promise.all([
         api.get('/api/vehicles/requests/vi-queue'),
         api.get('/api/vehicles/masters'),
-        api.get('/api/vehicles/drivers'),
-        api.get(`/api/vehicles/maintenance?vehicleId=${maintVehicleFilter}`)
+        api.get('/api/vehicles/drivers')
       ]);
       setViQueue(q.requests || []);
       setVehicleMasters(vm.vehicles || []);
       setDriverMasters(dm.drivers || []);
-      setMaintRecords(mn.records || []);
     } catch {}
   };
 
@@ -159,7 +144,7 @@ export function VehicleManagementPage() {
     if (activeModule === 'user') loadMyRequests();
     if (activeModule === 'gma') loadGmaRequests();
     if (activeModule === 'vi') loadViAll();
-  }, [activeModule, maintVehicleFilter]);
+  }, [activeModule]);
 
   const handleBookVehicle = async (e) => {
     e.preventDefault();
@@ -263,8 +248,6 @@ export function VehicleManagementPage() {
     return true;
   });
 
-  const totalMaintCost = maintRecords.reduce((acc, m) => acc + (Number(m.cost) || 0), 0);
-
   return (
     <div className="space-y-6">
       {/* Header + 3-Module Switcher */}
@@ -273,7 +256,7 @@ export function VehicleManagementPage() {
           Vehicle Management &amp; Dispatch System
         </h1>
         <p className="text-xs sm:text-sm text-surface-500 mt-1">
-          3-Module Workflow: User Booking → GMA Approval → VI Dispatch, Meter Proof &amp; Maintenance
+          3-Module Workflow: User Booking → GMA Approval → VI Dispatch &amp; Meter Proof
         </p>
 
         <div className="mt-5 pt-4 border-t border-surface-100 flex flex-wrap gap-2">
@@ -576,8 +559,7 @@ export function VehicleManagementPage() {
               { id: 'requirements', label: 'GMA Requirements' },
               { id: 'dispatch', label: 'Dispatch & Active Trips' },
               { id: 'vehicles', label: 'Vehicle Master' },
-              { id: 'drivers', label: 'Driver Master' },
-              { id: 'maintenance', label: 'Vehicle-Wise Maintenance' }
+              { id: 'drivers', label: 'Driver Master' }
             ].map((t) => (
               <button
                 key={t.id}
@@ -741,62 +723,6 @@ export function VehicleManagementPage() {
                     <button type="button" onClick={async () => { await api.delete(`/api/vehicles/drivers/${d._id}`); loadViAll(); }} className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50">
                       <Trash2 className="w-3.5 h-3.5" />
                     </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* VI: Vehicle-Wise Maintenance */}
-          {viTab === 'maintenance' && (
-            <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-4">
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <h3 className="text-sm font-bold text-surface-900">Vehicle-Wise Maintenance ({maintRecords.length})</h3>
-                  <p className="text-xs text-surface-500">Total Cost (Filtered): <strong>₹{totalMaintCost.toLocaleString('en-IN')}</strong></p>
-                </div>
-                <select value={maintVehicleFilter} onChange={(e) => setMaintVehicleFilter(e.target.value)} className="px-3 py-2 rounded-xl border border-surface-200 text-xs">
-                  <option value="all">All Vehicles</option>
-                  {vehicleMasters.map((v) => <option key={v._id} value={v._id}>{v.vehicleNo} ({v.typeModel})</option>)}
-                </select>
-              </div>
-
-              <form
-                onSubmit={async (e) => {
-                  e.preventDefault();
-                  const fd = new FormData();
-                  Object.entries(newMaint).forEach(([k, val]) => {
-                    if (val !== null && val !== '') fd.append(k, val);
-                  });
-                  try {
-                    await api.post('/api/vehicles/maintenance', fd);
-                    setNewMaint({ vehicleId: '', serviceDate: '', maintenanceType: 'Servicing', description: '', cost: '', odometerReading: '', nextServiceDate: '', nextServiceKm: '', billPhoto: null });
-                    showToast('Maintenance record saved!', 'success');
-                    loadViAll();
-                  } catch (err) { showToast(err.message || 'Failed', 'error'); }
-                }}
-                className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5 p-4 rounded-2xl bg-surface-50 border border-surface-200"
-              >
-                <select required value={newMaint.vehicleId} onChange={(e) => setNewMaint((p) => ({ ...p, vehicleId: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs">
-                  <option value="">Select Vehicle *</option>
-                  {vehicleMasters.map((v) => <option key={v._id} value={v._id}>{v.vehicleNo}</option>)}
-                </select>
-                <input type="date" required value={newMaint.serviceDate} onChange={(e) => setNewMaint((p) => ({ ...p, serviceDate: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
-                <input type="text" required placeholder="Type (Oil Change, Tire, Repair)" value={newMaint.maintenanceType} onChange={(e) => setNewMaint((p) => ({ ...p, maintenanceType: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
-                <input type="number" placeholder="Cost (₹)" value={newMaint.cost} onChange={(e) => setNewMaint((p) => ({ ...p, cost: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
-                <input type="number" placeholder="Odometer (km)" value={newMaint.odometerReading} onChange={(e) => setNewMaint((p) => ({ ...p, odometerReading: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
-                <input type="text" placeholder="Description / Work done" value={newMaint.description} onChange={(e) => setNewMaint((p) => ({ ...p, description: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs sm:col-span-2" />
-                <Button type="submit" size="sm">Log Maintenance</Button>
-              </form>
-
-              <div className="space-y-2">
-                {maintRecords.map((m) => (
-                  <div key={m._id} className="p-3 rounded-xl bg-surface-50 border border-surface-200 text-xs flex flex-wrap items-center justify-between gap-2">
-                    <div>
-                      <p className="font-bold text-surface-900">{m.vehicleNo} · {m.maintenanceType} ({m.serviceDate})</p>
-                      <p className="text-surface-500">{m.description || '-'} · Odometer: {m.odometerReading} km</p>
-                    </div>
-                    <span className="font-bold text-emerald-700">₹{m.cost}</span>
                   </div>
                 ))}
               </div>
