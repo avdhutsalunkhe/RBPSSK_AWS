@@ -163,6 +163,13 @@ export function AdminPermissionsPage() {
     );
   });
 
+  // Auto-select first matching user when search filters out the currently selected user
+  useEffect(() => {
+    if (filteredUsers.length > 0 && !filteredUsers.some((u) => u.id === selectedUserId)) {
+      setSelectedUserId(filteredUsers[0].id);
+    }
+  }, [userSearch, users]);
+
   const filteredPortals = portals.filter((p) => {
     const q = portalSearch.trim().toLowerCase();
     if (!q) return true;
