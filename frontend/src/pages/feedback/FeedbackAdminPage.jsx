@@ -24,6 +24,7 @@ import {
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 import { Button } from '../../components/common/Button';
+import { SugarcaneQRCode } from '../../components/qr/SugarcaneQRCode';
 
 const UI_TEXT = {
   mr: {
@@ -565,12 +566,23 @@ export function FeedbackAdminPage() {
                       <span className="text-xs font-semibold text-surface-500">{f.responseCount} responses</span>
                     </div>
                   </div>
-                  <img
-                    src={`${apiBase}/api/feedback/forms/${f._id}/qr?style=${qrStyle}&v=${settings.updatedAt || ''}`}
-                    alt="QR"
-                    className="w-20 h-20 rounded-xl border border-surface-200 shrink-0 cursor-pointer"
-                    onClick={() => setQrPreviewForm(f)}
-                  />
+                  {qrStyle === 'sugarcane' ? (
+                    <div onClick={() => setQrPreviewForm(f)} className="w-20 h-20 shrink-0 cursor-pointer">
+                      <SugarcaneQRCode
+                        value={f.publicUrl}
+                        logoSrc={`${apiBase}${settings.logoUrl || '/api/public/feedback/logo/image'}`}
+                        size={80}
+                        showExportButtons={false}
+                      />
+                    </div>
+                  ) : (
+                    <img
+                      src={`${apiBase}/api/feedback/forms/${f._id}/qr?style=${qrStyle}&v=${settings.updatedAt || ''}`}
+                      alt="QR"
+                      className="w-20 h-20 rounded-xl border border-surface-200 shrink-0 cursor-pointer"
+                      onClick={() => setQrPreviewForm(f)}
+                    />
+                  )}
                 </div>
 
                 <div className="flex flex-wrap gap-2 pt-3 border-t border-surface-100">
@@ -872,20 +884,35 @@ export function FeedbackAdminPage() {
                 Sugarcane
               </button>
             </div>
-            <img
-              src={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr?style=${qrStyle}&v=${Date.now()}`}
-              alt="QR Preview"
-              className="w-[min(100%,15rem)] h-auto aspect-square mx-auto rounded-2xl border border-surface-200"
-            />
-            <p className="text-xs font-mono text-surface-500 break-all">{qrPreviewForm.publicUrl}</p>
-            <div className="flex flex-wrap justify-center gap-2">
-              <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/download?style=${qrStyle}`} className="px-4 py-2 rounded-xl bg-surface-900 text-white text-xs font-semibold">
-                Download PNG
-              </a>
-              <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/pdf?style=${qrStyle}`} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold">
-                Poster PDF
-              </a>
-            </div>
+            {qrStyle === 'sugarcane' ? (
+              <>
+                <SugarcaneQRCode
+                  value={qrPreviewForm.publicUrl}
+                  logoSrc={`${apiBase}${settings.logoUrl || '/api/public/feedback/logo/image'}`}
+                  size={280}
+                  fileNamePrefix={`qr-sugarcane-${qrPreviewForm.hexToken}`}
+                  className="w-full"
+                />
+                <p className="text-xs font-mono text-surface-500 break-all">{qrPreviewForm.publicUrl}</p>
+              </>
+            ) : (
+              <>
+                <img
+                  src={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr?style=${qrStyle}&v=${Date.now()}`}
+                  alt="QR Preview"
+                  className="w-[min(100%,15rem)] h-auto aspect-square mx-auto rounded-2xl border border-surface-200"
+                />
+                <p className="text-xs font-mono text-surface-500 break-all">{qrPreviewForm.publicUrl}</p>
+                <div className="flex flex-wrap justify-center gap-2">
+                  <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/download?style=${qrStyle}`} className="px-4 py-2 rounded-xl bg-surface-900 text-white text-xs font-semibold">
+                    Download PNG
+                  </a>
+                  <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/pdf?style=${qrStyle}`} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold">
+                    Poster PDF
+                  </a>
+                </div>
+              </>
+            )}
           </div>
         </div>
       )}
