@@ -26,7 +26,7 @@ module.exports = function createFeedbackModule(deps) {
     db
   } = deps;
 
-  const PUBLIC_PORTAL_URL = (process.env.PUBLIC_FEEDBACK_URL || process.env.PUBLIC_PORTAL_URL || 'https://feedback.rbpssk.in').replace(/\/+$/, '');
+  const PUBLIC_PORTAL_URL = (process.env.PUBLIC_FEEDBACK_URL || process.env.PUBLIC_PORTAL_URL || 'https://rbpssk.in').replace(/\/+$/, '');
   const FEEDBACK_DIR = path.join(DATA_DIR, 'feedback');
   const QR_DIR = path.join(FEEDBACK_DIR, 'qrs');
   const LOGO_DIR = path.join(FEEDBACK_DIR, 'logos');
