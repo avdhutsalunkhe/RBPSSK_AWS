@@ -5,6 +5,7 @@ import { RequireAdmin } from './RequireAdmin';
 import { RequireToolsAccess } from './RequireToolsAccess';
 import { RequireWorkplaceAccess } from './RequireWorkplaceAccess';
 import { RequireVehicleAccess } from './RequireVehicleAccess';
+import { RequireGatepassAccess } from './RequireGatepassAccess';
 import { RequireFeedbackAccess } from './RequireFeedbackAccess';
 import { PublicOnly } from './PublicOnly';
 import { AppLayout } from '../components/layout/AppLayout';
@@ -19,6 +20,9 @@ import { ToolsPage } from '../pages/tools/ToolsPage';
 import { VehicleUserPage } from '../pages/vehicles/VehicleUserPage';
 import { VehicleGmaPage } from '../pages/vehicles/VehicleGmaPage';
 import { VehicleViPage } from '../pages/vehicles/VehicleViPage';
+import { GatePassSecurityPage } from '../pages/gatepass/GatePassSecurityPage';
+import { GatePassDepartmentPage } from '../pages/gatepass/GatePassDepartmentPage';
+import { GatePassReportsPage } from '../pages/gatepass/GatePassReportsPage';
 import { FeedbackAdminPage } from '../pages/feedback/FeedbackAdminPage';
 import { ExtensionPage } from '../pages/ext/ExtensionPage';
 import { ForbiddenPage } from '../pages/errors/ForbiddenPage';
@@ -68,6 +72,15 @@ export function AppRoutes() {
           </Route>
           <Route element={<RequireVehicleAccess role="vi" />}>
             <Route path="/vehicles/vi" element={<VehicleViPage />} />
+          </Route>
+          <Route element={<RequireGatepassAccess role="security" />}>
+            <Route path="/gatepass/security" element={<GatePassSecurityPage />} />
+          </Route>
+          <Route element={<RequireGatepassAccess role="department" />}>
+            <Route path="/gatepass/department" element={<GatePassDepartmentPage />} />
+          </Route>
+          <Route element={<RequireGatepassAccess role="reports" />}>
+            <Route path="/gatepass/reports" element={<GatePassReportsPage />} />
           </Route>
           <Route element={<RequireToolsAccess />}>
             <Route path="/tools" element={<ToolsPage />} />

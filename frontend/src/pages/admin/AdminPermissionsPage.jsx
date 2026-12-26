@@ -34,6 +34,23 @@ const WORKPLACE_SECTION_OPTIONS = [
   { key: 'suggestions', label: 'Suggestion Box' }
 ];
 
+const GATEPASS_ROLE_OPTIONS = [
+  {
+    key: 'security',
+    title: 'Module 1: Security Gate Desk',
+    desc: 'Issue visitor passes with photo + QR and handle gate checkout & helmet return.'
+  },
+  {
+    key: 'department',
+    title: 'Module 2: Department Visitor Desk',
+    desc: 'View visitors assigned to your department and mark VISITED / NOT_VISITED.'
+  },
+  {
+    key: 'reports',
+    title: 'Module 3: Gatepass Reports & Analytics',
+    desc: 'View company-wide visitor logs, department breakdown, and export PDF reports.'
+  }
+];
 const VEHICLE_ROLE_OPTIONS = [
   {
     key: 'user',
@@ -94,6 +111,7 @@ export function AdminPermissionsPage() {
   const [canAccessWorkplace, setCanAccessWorkplace] = useState(true);
   const [workplaceSections, setWorkplaceSections] = useState([]);
   const [vehicleRoles, setVehicleRoles] = useState([]);
+  const [gatepassRoles, setGatepassRoles] = useState([]);
 
   const [loadingMatrix, setLoadingMatrix] = useState(true);
   const [loadingUserPerms, setLoadingUserPerms] = useState(false);
@@ -137,6 +155,7 @@ export function AdminPermissionsPage() {
           : ['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']
       );
       setVehicleRoles(Array.isArray(data.vehicleRoles) ? data.vehicleRoles : ['user']);
+      setGatepassRoles(Array.isArray(data.gatepassRoles) ? data.gatepassRoles : []);
     } catch {
       setUserPermissions([]);
       setCanAccessTools(false);
@@ -144,6 +163,7 @@ export function AdminPermissionsPage() {
       setCanAccessWorkplace(false);
       setWorkplaceSections([]);
       setVehicleRoles([]);
+      setGatepassRoles([]);
     } finally {
       setLoadingUserPerms(false);
     }
@@ -200,6 +220,12 @@ export function AdminPermissionsPage() {
     );
   };
 
+  const handleToggleGatepassRole = (roleKey) => {
+    setGatepassRoles((prev) =>
+      prev.includes(roleKey) ? prev.filter((r) => r !== roleKey) : [...prev, roleKey]
+    );
+  };
+
   const handleEnableAll = () => {
     setUserPermissions(portals.map((p) => p.id));
     setCanAccessTools(true);
@@ -207,6 +233,7 @@ export function AdminPermissionsPage() {
     setCanAccessWorkplace(true);
     setWorkplaceSections(WORKPLACE_SECTION_OPTIONS.map((o) => o.key));
     setVehicleRoles(['user', 'gma', 'vi']);
+    setGatepassRoles(['security', 'department', 'reports']);
   };
 
   const handleDisableAll = () => {
@@ -216,6 +243,7 @@ export function AdminPermissionsPage() {
     setCanAccessWorkplace(false);
     setWorkplaceSections([]);
     setVehicleRoles([]);
+    setGatepassRoles([]);
   };
 
   const handleSave = async () => {
@@ -227,6 +255,7 @@ export function AdminPermissionsPage() {
         canAccessTools,
         feedbackModuleAccess,
         vehicleRoles,
+        gatepassRoles,
         canAccessWorkplace,
         workplaceSections
       });
@@ -356,6 +385,35 @@ export function AdminPermissionsPage() {
             <span>
               <strong>Superadmin Account:</strong> Superadmin accounts always have unrestricted access to all modules and portals.
             </span>
+            {/* Gatepass System 3-Module Roles */}
+            <div className="p-4 rounded-2xl bg-sky-50/30 border border-sky-200/80 space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-sky-700" />
+                <p className="text-xs font-bold text-sky-950">Gatepass &amp; Visitor System — Separate Module Access</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {GATEPASS_ROLE_OPTIONS.map((gp) => {
+                  const enabled = gatepassRoles.includes(gp.key);
+                  return (
+                    <div
+                      key={gp.key}
+                      onClick={() => handleToggleGatepassRole(gp.key)}
+                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 select-none ${
+                        enabled ? 'bg-white border-sky-400 shadow-soft-sm' : 'bg-surface-50/80 border-surface-200 hover:bg-white'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs font-bold text-surface-900">{gp.title}</p>
+                        <p className="text-[11px] text-surface-500 mt-0.5">{gp.desc}</p>
+                      </div>
+                      <div className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${enabled ? 'bg-sky-600 border-sky-600 text-white' : 'bg-white border-surface-300'}`}>
+                        {enabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -486,6 +544,35 @@ export function AdminPermissionsPage() {
                 })}
               </div>
             </div>
+            {/* Gatepass System 3-Module Roles */}
+            <div className="p-4 rounded-2xl bg-sky-50/30 border border-sky-200/80 space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-sky-700" />
+                <p className="text-xs font-bold text-sky-950">Gatepass &amp; Visitor System — Separate Module Access</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {GATEPASS_ROLE_OPTIONS.map((gp) => {
+                  const enabled = gatepassRoles.includes(gp.key);
+                  return (
+                    <div
+                      key={gp.key}
+                      onClick={() => handleToggleGatepassRole(gp.key)}
+                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 select-none ${
+                        enabled ? 'bg-white border-sky-400 shadow-soft-sm' : 'bg-surface-50/80 border-surface-200 hover:bg-white'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs font-bold text-surface-900">{gp.title}</p>
+                        <p className="text-[11px] text-surface-500 mt-0.5">{gp.desc}</p>
+                      </div>
+                      <div className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${enabled ? 'bg-sky-600 border-sky-600 text-white' : 'bg-white border-surface-300'}`}>
+                        {enabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -556,6 +643,35 @@ export function AdminPermissionsPage() {
                 </div>
               );
             })}
+            {/* Gatepass System 3-Module Roles */}
+            <div className="p-4 rounded-2xl bg-sky-50/30 border border-sky-200/80 space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-sky-700" />
+                <p className="text-xs font-bold text-sky-950">Gatepass &amp; Visitor System — Separate Module Access</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {GATEPASS_ROLE_OPTIONS.map((gp) => {
+                  const enabled = gatepassRoles.includes(gp.key);
+                  return (
+                    <div
+                      key={gp.key}
+                      onClick={() => handleToggleGatepassRole(gp.key)}
+                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 select-none ${
+                        enabled ? 'bg-white border-sky-400 shadow-soft-sm' : 'bg-surface-50/80 border-surface-200 hover:bg-white'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs font-bold text-surface-900">{gp.title}</p>
+                        <p className="text-[11px] text-surface-500 mt-0.5">{gp.desc}</p>
+                      </div>
+                      <div className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${enabled ? 'bg-sky-600 border-sky-600 text-white' : 'bg-white border-surface-300'}`}>
+                        {enabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
       </div>
@@ -612,6 +728,35 @@ export function AdminPermissionsPage() {
                 Updated {importResult.updatedCount} user(s).
               </div>
             )}
+            {/* Gatepass System 3-Module Roles */}
+            <div className="p-4 rounded-2xl bg-sky-50/30 border border-sky-200/80 space-y-3">
+              <div className="flex items-center gap-2">
+                <ShieldCheck className="w-4 h-4 text-sky-700" />
+                <p className="text-xs font-bold text-sky-950">Gatepass &amp; Visitor System — Separate Module Access</p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                {GATEPASS_ROLE_OPTIONS.map((gp) => {
+                  const enabled = gatepassRoles.includes(gp.key);
+                  return (
+                    <div
+                      key={gp.key}
+                      onClick={() => handleToggleGatepassRole(gp.key)}
+                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 select-none ${
+                        enabled ? 'bg-white border-sky-400 shadow-soft-sm' : 'bg-surface-50/80 border-surface-200 hover:bg-white'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-xs font-bold text-surface-900">{gp.title}</p>
+                        <p className="text-[11px] text-surface-500 mt-0.5">{gp.desc}</p>
+                      </div>
+                      <div className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${enabled ? 'bg-sky-600 border-sky-600 text-white' : 'bg-white border-surface-300'}`}>
+                        {enabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
         )}
       </div>

@@ -895,7 +895,7 @@ module.exports = function createAdminRoutes(deps) {
 
   const handleUpdatePermissions = async (req, res) => {
     const userId = req.params.id;
-    const { portalIds, canAccessCrushing, canAccessAttendance, canAccessTools, feedbackModuleAccess, vehicleRoles, canAccessWorkplace, workplaceSections, canAccessCentralPortal, canUploadProduction, assignedUnit, assignedStreams } = req.body;
+    const { portalIds, canAccessCrushing, canAccessAttendance, canAccessTools, feedbackModuleAccess, vehicleRoles, gatepassRoles, canAccessWorkplace, workplaceSections, canAccessCentralPortal, canUploadProduction, assignedUnit, assignedStreams } = req.body;
 
     if (!Array.isArray(portalIds)) {
       return res.status(400).json({ error: 'portalIds must be an array' });
@@ -907,6 +907,9 @@ module.exports = function createAdminRoutes(deps) {
     const hasFeedbackModule = feedbackModuleAccess !== undefined ? Boolean(feedbackModuleAccess) : false;
     const cleanVehicleRoles = Array.isArray(vehicleRoles)
       ? vehicleRoles.map(r => String(r).trim()).filter(r => ['user', 'gma', 'vi'].includes(r))
+      : undefined;
+    const cleanGatepassRoles = Array.isArray(gatepassRoles)
+      ? gatepassRoles.map(r => String(r).trim()).filter(r => ['security', 'department', 'reports'].includes(r))
       : undefined;
     const hasWorkplace = canAccessWorkplace !== undefined ? Boolean(canAccessWorkplace) : true;
     const cleanWorkplaceSections = Array.isArray(workplaceSections)
@@ -929,6 +932,7 @@ module.exports = function createAdminRoutes(deps) {
         canAccessTools: hasTools,
         feedbackModuleAccess: hasFeedbackModule,
         ...(cleanVehicleRoles !== undefined ? { vehicleRoles: cleanVehicleRoles } : {}),
+        ...(cleanGatepassRoles !== undefined ? { gatepassRoles: cleanGatepassRoles } : {}),
         canAccessWorkplace: hasWorkplace,
         ...(cleanWorkplaceSections !== undefined ? { workplaceSections: cleanWorkplaceSections } : {}),
         canAccessCentralPortal: hasCentralPortal,
@@ -952,6 +956,7 @@ module.exports = function createAdminRoutes(deps) {
       targetUser.canAccessTools = hasTools;
       targetUser.feedbackModuleAccess = hasFeedbackModule;
       if (cleanVehicleRoles !== undefined) targetUser.vehicleRoles = cleanVehicleRoles;
+      if (cleanGatepassRoles !== undefined) targetUser.gatepassRoles = cleanGatepassRoles;
       targetUser.canAccessWorkplace = hasWorkplace;
       if (cleanWorkplaceSections !== undefined) targetUser.workplaceSections = cleanWorkplaceSections;
       targetUser.canAccessCentralPortal = hasCentralPortal;
@@ -989,6 +994,7 @@ module.exports = function createAdminRoutes(deps) {
       canAccessTools: hasTools,
       feedbackModuleAccess: hasFeedbackModule,
       vehicleRoles: targetUser?.vehicleRoles || ['user'],
+      gatepassRoles: targetUser?.gatepassRoles || [],
       canAccessWorkplace: hasWorkplace,
       workplaceSections: targetUser?.workplaceSections || null,
       canAccessCentralPortal: hasCentralPortal,
@@ -1006,6 +1012,7 @@ module.exports = function createAdminRoutes(deps) {
     let canAccessTools = false;
     let feedbackModuleAccess = false;
     let vehicleRoles = ['user'];
+    let gatepassRoles = [];
     let canAccessWorkplace = true;
     let workplaceSections = null;
     let canAccessCentralPortal = false;
@@ -1071,6 +1078,12 @@ module.exports = function createAdminRoutes(deps) {
         vehicleRoles = ['user', 'gma', 'vi'];
       }
 
+      if (targetUser && Array.isArray(targetUser.gatepassRoles)) {
+        gatepassRoles = targetUser.gatepassRoles;
+      } else if (targetUser && (targetUser.username === '2668' || targetUser.role === 'superadmin' || targetUser.role === 'admin')) {
+        gatepassRoles = ['security', 'department', 'reports'];
+      }
+
       if (targetUser && targetUser.canAccessWorkplace !== undefined) {
         canAccessWorkplace = Boolean(targetUser.canAccessWorkplace);
       }
@@ -1101,6 +1114,7 @@ module.exports = function createAdminRoutes(deps) {
       canAccessTools,
       feedbackModuleAccess,
       vehicleRoles,
+      gatepassRoles,
       canAccessWorkplace,
       workplaceSections,
       canAccessCentralPortal,
