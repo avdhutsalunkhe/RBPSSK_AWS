@@ -26,7 +26,7 @@ module.exports = function createFeedbackModule(deps) {
     db
   } = deps;
 
-  const PUBLIC_PORTAL_URL = (process.env.PUBLIC_PORTAL_URL || 'https://rbpssk.in').replace(/\/+$/, '');
+  const PUBLIC_PORTAL_URL = (process.env.PUBLIC_FEEDBACK_URL || process.env.PUBLIC_PORTAL_URL || 'https://feedback.rbpssk.in').replace(/\/+$/, '');
   const FEEDBACK_DIR = path.join(DATA_DIR, 'feedback');
   const QR_DIR = path.join(FEEDBACK_DIR, 'qrs');
   const LOGO_DIR = path.join(FEEDBACK_DIR, 'logos');
@@ -598,6 +598,15 @@ module.exports = function createFeedbackModule(deps) {
   // 1. PUBLIC ROUTER (/api/public/feedback)
   // ==========================================
   const publicRouter = express.Router();
+
+  // Allow cross-origin requests from standalone subdomain (e.g. https://feedback.rbpssk.in)
+  publicRouter.use((req, res, next) => {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    if (req.method === 'OPTIONS') return res.status(204).end();
+    next();
+  });
 
   const publicSubmitLimiter = rateLimit({
     windowMs: 10 * 60 * 1000,
@@ -1200,12 +1209,14 @@ module.exports = function createFeedbackModule(deps) {
   protectedRouter.post('/settings/logo', logoUpload.single('logo'), async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Logo image file is required.' });
     const outPath = path.join(LOGO_DIR, 'org-logo.png');
-    await sharp(req.file.buffer)
+    const pngBuffer = await sharp(req.file.buffer)
       .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
       .png()
-      .toFile(outPath);
+      .toBuffer();
+    await fs.promises.writeFile(outPath, pngBuffer);
 
-    const updated = await saveSettings({ logoPath: outPath }, req.user.id);
+    const logoBase64 = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+    const updated = await saveSettings({ logoPath: outPath, logoBase64 }, req.user.id);
     await regenerateAllActiveQrs(updated);
 
     await logSecurityEvent({
@@ -1225,7 +1236,7 @@ module.exports = function createFeedbackModule(deps) {
     if (s.logoPath && fs.existsSync(s.logoPath)) {
       fs.unlinkSync(s.logoPath);
     }
-    const updated = await saveSettings({ logoPath: null }, req.user.id);
+    const updated = await saveSettings({ logoPath: null, logoBase64: null }, req.user.id);
     await regenerateAllActiveQrs(updated);
     res.json({ success: true });
   });
