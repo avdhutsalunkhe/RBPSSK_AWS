@@ -187,13 +187,13 @@ module.exports = function createFeedbackModule(deps) {
     return await readJsonFile(RESPONSES_FALLBACK, []);
   }
 
-  // Artistic Sugarcane QR Code Generation Engine (Purple/Maroon segmented sugarcane blocks, emerald leaves, ornamental cane border, circular logo medallion)
+  // Artistic Sugarcane QR Code Generation Engine (Refined botanical ink-and-color illustration, emerald-to-lime gradients, crisscrossed center stalks, leaf silhouettes in finders)
   async function generateSugarcaneQrPngForForm(hexToken, settingsDoc) {
     const publicUrl = `${PUBLIC_PORTAL_URL}/form?${hexToken}`;
     const qr = qrcode.create(publicUrl, { errorCorrectionLevel: 'H' });
     const count = qr.modules.size;
     const size = 1200;
-    const margin = 125;
+    const margin = 130;
     const gridPx = size - margin * 2;
     const cell = gridPx / count;
 
@@ -203,7 +203,7 @@ module.exports = function createFeedbackModule(deps) {
       (r >= count - 7 && c < 7);
 
     const centerIdx = count / 2;
-    const badgeClearRadius = count * 0.165;
+    const badgeClearRadius = count * 0.168;
 
     const isDark = (r, c) => {
       if (r < 0 || c < 0 || r >= count || c >= count) return false;
@@ -213,7 +213,7 @@ module.exports = function createFeedbackModule(deps) {
     };
 
     const caneBlocks = [];
-    const leafAccents = [];
+    const leafCrowns = [];
 
     for (let r = 0; r < count; r++) {
       for (let c = 0; c < count; c++) {
@@ -223,211 +223,181 @@ module.exports = function createFeedbackModule(deps) {
         const y = margin + r * cell;
         const hasRight = isDark(r, c + 1);
         const hasDown = isDark(r + 1, c);
-        const hasLeft = isDark(r, c - 1);
         const hasUp = isDark(r - 1, c);
 
-        const hash = (r * 31 + c * 17) % 29;
-        const sizeJitter = ((r * 13 + c * 7) % 5) * 0.025; // subtle irregular cane block sizing
-        const padX = cell * (0.04 + sizeJitter * 0.5);
-        const padY = cell * (0.04 + ((r * 7 + c * 11) % 4) * 0.02);
-        const w = cell - padX * 2;
-        const h = cell - padY * 2;
-        const bx = x + padX;
-        const by = y + padY;
+        const pad = cell * 0.04;
+        const w = cell - pad * 2;
+        const h = cell - pad * 2;
+        const bx = x + pad;
+        const by = y + pad;
 
-        // Crisp segmented purple-maroon sugarcane cane block
+        // Crisp segmented deep purple/maroon sugarcane block with gradient shading
         caneBlocks.push(
-          `<rect x="${bx.toFixed(2)}" y="${by.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(cell * 0.14).toFixed(2)}" fill="#5d2341" stroke="#2d0f1e" stroke-width="${(cell * 0.07).toFixed(2)}"/>` +
-          `<rect x="${(bx + w * 0.14).toFixed(2)}" y="${(by + h * 0.14).toFixed(2)}" width="${(w * 0.22).toFixed(2)}" height="${(h * 0.72).toFixed(2)}" rx="${(cell * 0.06).toFixed(2)}" fill="#8d4368" opacity="0.55"/>`
+          `<rect x="${bx.toFixed(2)}" y="${by.toFixed(2)}" width="${w.toFixed(2)}" height="${h.toFixed(2)}" rx="${(cell * 0.13).toFixed(2)}" fill="url(#caneGrad)" stroke="#280b19" stroke-width="${(cell * 0.065).toFixed(2)}"/>`
         );
 
-        // Horizontal or vertical golden-tan cane node joint between adjacent dark modules
+        // Realistic tan/golden growth nodes connecting adjacent stalks
         if (hasRight) {
           caneBlocks.push(
-            `<rect x="${(x + cell - cell * 0.1).toFixed(2)}" y="${(by + h * 0.06).toFixed(2)}" width="${(cell * 0.2).toFixed(2)}" height="${(h * 0.88).toFixed(2)}" rx="${(cell * 0.04).toFixed(2)}" fill="#d8b98a" stroke="#2d0f1e" stroke-width="${(cell * 0.04).toFixed(2)}"/>`
+            `<rect x="${(x + cell - cell * 0.11).toFixed(2)}" y="${(by + h * 0.05).toFixed(2)}" width="${(cell * 0.22).toFixed(2)}" height="${(h * 0.9).toFixed(2)}" rx="${(cell * 0.05).toFixed(2)}" fill="#dec092" stroke="#280b19" stroke-width="${(cell * 0.04).toFixed(2)}"/>`
           );
         }
         if (hasDown && !hasRight) {
           caneBlocks.push(
-            `<rect x="${(bx + w * 0.06).toFixed(2)}" y="${(y + cell - cell * 0.1).toFixed(2)}" width="${(w * 0.88).toFixed(2)}" height="${(cell * 0.2).toFixed(2)}" rx="${(cell * 0.04).toFixed(2)}" fill="#d8b98a" stroke="#2d0f1e" stroke-width="${(cell * 0.04).toFixed(2)}"/>`
+            `<rect x="${(bx + w * 0.05).toFixed(2)}" y="${(y + cell - cell * 0.11).toFixed(2)}" width="${(w * 0.9).toFixed(2)}" height="${(cell * 0.22).toFixed(2)}" rx="${(cell * 0.05).toFixed(2)}" fill="#dec092" stroke="#280b19" stroke-width="${(cell * 0.04).toFixed(2)}"/>`
           );
         }
 
-        // Irregular fresh emerald green cane leaves sprouting from module edges
-        const leafScale = 0.85 + ((r * 19 + c * 23) % 7) * 0.14;
-        if (hash === 5 && !hasUp && !hasRight) {
-          leafAccents.push(
-            `<path d="M${(x + cell * 0.7).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Q${(x + cell * (1.1 * leafScale)).toFixed(1)} ${(y - cell * (0.35 * leafScale)).toFixed(1)} ${(x + cell * (1.5 * leafScale)).toFixed(1)} ${(y - cell * (0.55 * leafScale)).toFixed(1)} Q${(x + cell * 0.95).toFixed(1)} ${(y - cell * 0.05).toFixed(1)} ${(x + cell * 0.7).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="1.2"/>` +
-            `<path d="M${(x + cell * 0.55).toFixed(1)} ${(y + cell * 0.18).toFixed(1)} Q${(x + cell * 0.5).toFixed(1)} ${(y - cell * (0.45 * leafScale)).toFixed(1)} ${(x + cell * (0.85 * leafScale)).toFixed(1)} ${(y - cell * (0.8 * leafScale)).toFixed(1)} Q${(x + cell * 0.4).toFixed(1)} ${(y - cell * 0.25).toFixed(1)} ${(x + cell * 0.55).toFixed(1)} ${(y + cell * 0.18).toFixed(1)} Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="1.2"/>`
-          );
-        } else if (hash === 17 && !hasUp && !hasLeft) {
-          leafAccents.push(
-            `<path d="M${(x + cell * 0.25).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Q${(x - cell * (0.3 * leafScale)).toFixed(1)} ${(y - cell * (0.38 * leafScale)).toFixed(1)} ${(x - cell * (0.65 * leafScale)).toFixed(1)} ${(y - cell * (0.52 * leafScale)).toFixed(1)} Q${(x - cell * 0.05).toFixed(1)} ${(y - cell * 0.05).toFixed(1)} ${(x + cell * 0.25).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Z" fill="#4d7c0f" stroke="#1e3a1e" stroke-width="1.2"/>`
-          );
-        } else if (hash === 11 && !hasDown && !hasRight) {
-          leafAccents.push(
-            `<path d="M${(x + cell * 0.72).toFixed(1)} ${(y + cell * 0.78).toFixed(1)} Q${(x + cell * (1.25 * leafScale)).toFixed(1)} ${(y + cell * (1.15 * leafScale)).toFixed(1)} ${(x + cell * (1.4 * leafScale)).toFixed(1)} ${(y + cell * (1.45 * leafScale)).toFixed(1)} Q${(x + cell * 0.9).toFixed(1)} ${(y + cell * 0.95).toFixed(1)} ${(x + cell * 0.72).toFixed(1)} ${(y + cell * 0.78).toFixed(1)} Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="1.2"/>`
+        // Graceful arching leaf crown ONLY from top of vertical stalks into open space above (no floating/stiff tiny leaves)
+        if (!hasUp && hasDown && (r * 17 + c * 13) % 19 === 0 && !isDark(r - 1, c - 1) && !isDark(r - 1, c + 1)) {
+          const tx = x + cell * 0.5;
+          const ty = by + 1;
+          leafCrowns.push(
+            `<path d="M${tx.toFixed(1)} ${ty.toFixed(1)} Q${(tx - cell * 0.9).toFixed(1)} ${(ty - cell * 0.9).toFixed(1)} ${(tx - cell * 1.4).toFixed(1)} ${(ty - cell * 0.35).toFixed(1)} Q${(tx - cell * 0.7).toFixed(1)} ${(ty - cell * 0.45).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)} Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="1.3"/>` +
+            `<path d="M${tx.toFixed(1)} ${ty.toFixed(1)} Q${(tx + cell * 0.9).toFixed(1)} ${(ty - cell * 0.95).toFixed(1)} ${(tx + cell * 1.45).toFixed(1)} ${(ty - cell * 0.4).toFixed(1)} Q${(tx + cell * 0.7).toFixed(1)} ${(ty - cell * 0.45).toFixed(1)} ${tx.toFixed(1)} ${ty.toFixed(1)} Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="1.3"/>`
           );
         }
       }
     }
 
-    // 3 Corner Finder Patterns: Thick curved purple sugarcane outer frame, green leaves at corners, deep forest-green inner square
-    const purpleFinder = (ox, oy) => {
+    // 3 Corner Finder Patterns: Sturdy purple sugarcane frame + symmetrical upper leafy crown + forest-green inner square with subtle leaf silhouettes
+    const botanicalFinder = (ox, oy) => {
       const w7 = cell * 7;
       const w3 = cell * 3;
-      const thick = cell * 0.92;
-      const leafCluster = (lx, ly, rot) => `
-        <g transform="translate(${lx.toFixed(1)}, ${ly.toFixed(1)}) rotate(${rot})">
-          <path d="M0 0 Q-14 -24 -4 -42 Q6 -20 0 0 Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="1.8"/>
-          <path d="M0 0 Q14 -22 24 -36 Q12 -14 0 0 Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="1.8"/>
-          <path d="M0 0 Q-22 -8 -36 -18 Q-14 -4 0 0 Z" fill="#4d7c0f" stroke="#1e3a1e" stroke-width="1.8"/>
-        </g>
-      `;
+      const thick = cell * 0.94;
+      const ix = ox + cell * 2;
+      const iy = oy + cell * 2;
       return `
         <g>
-          <rect x="${(ox + thick * 0.45).toFixed(1)}" y="${(oy + thick * 0.45).toFixed(1)}" width="${(w7 - thick * 0.9).toFixed(1)}" height="${(w7 - thick * 0.9).toFixed(1)}" rx="${(cell * 1.15).toFixed(1)}" fill="none" stroke="#5d2341" stroke-width="${thick.toFixed(1)}"/>
-          <rect x="${(ox + thick * 0.45).toFixed(1)}" y="${(oy + thick * 0.45).toFixed(1)}" width="${(w7 - thick * 0.9).toFixed(1)}" height="${(w7 - thick * 0.9).toFixed(1)}" rx="${(cell * 1.15).toFixed(1)}" fill="none" stroke="#2d0f1e" stroke-width="2.5"/>
-          <!-- Golden cane node rings on finder frame -->
-          <rect x="${(ox + w7 * 0.46).toFixed(1)}" y="${(oy - 1).toFixed(1)}" width="${(cell * 0.55).toFixed(1)}" height="${(thick + 2).toFixed(1)}" rx="3" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>
-          <rect x="${(ox + w7 * 0.46).toFixed(1)}" y="${(oy + w7 - thick - 1).toFixed(1)}" width="${(cell * 0.55).toFixed(1)}" height="${(thick + 2).toFixed(1)}" rx="3" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>
-          <rect x="${(ox - 1).toFixed(1)}" y="${(oy + w7 * 0.46).toFixed(1)}" width="${(thick + 2).toFixed(1)}" height="${(cell * 0.55).toFixed(1)}" rx="3" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>
-          <rect x="${(ox + w7 - thick - 1).toFixed(1)}" y="${(oy + w7 * 0.46).toFixed(1)}" width="${(thick + 2).toFixed(1)}" height="${(cell * 0.55).toFixed(1)}" rx="3" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>
-          <!-- Deep forest-green inner solid square -->
-          <rect x="${(ox + cell * 2).toFixed(1)}" y="${(oy + cell * 2).toFixed(1)}" width="${w3.toFixed(1)}" height="${w3.toFixed(1)}" rx="${(cell * 0.25).toFixed(1)}" fill="#1b4332" stroke="#0f291e" stroke-width="2"/>
-          <!-- Fresh green sugarcane leaves tied at finder corners -->
-          ${leafCluster(ox + cell * 0.6, oy + cell * 0.6, -40)}
-          ${leafCluster(ox + w7 - cell * 0.6, oy + cell * 0.6, 40)}
-          ${leafCluster(ox + cell * 0.6, oy + w7 - cell * 0.6, -135)}
-          ${leafCluster(ox + w7 - cell * 0.6, oy + w7 - cell * 0.6, 135)}
+          <rect x="${(ox + thick * 0.46).toFixed(1)}" y="${(oy + thick * 0.46).toFixed(1)}" width="${(w7 - thick * 0.92).toFixed(1)}" height="${(w7 - thick * 0.92).toFixed(1)}" rx="${(cell * 1.1).toFixed(1)}" fill="none" stroke="url(#caneGrad)" stroke-width="${thick.toFixed(1)}"/>
+          <rect x="${(ox + thick * 0.46).toFixed(1)}" y="${(oy + thick * 0.46).toFixed(1)}" width="${(w7 - thick * 0.92).toFixed(1)}" height="${(w7 - thick * 0.92).toFixed(1)}" rx="${(cell * 1.1).toFixed(1)}" fill="none" stroke="#280b19" stroke-width="2.6"/>
+          <!-- Golden cane node joints on finder frame -->
+          <rect x="${(ox + w7 * 0.46).toFixed(1)}" y="${(oy - 1).toFixed(1)}" width="${(cell * 0.56).toFixed(1)}" height="${(thick + 2).toFixed(1)}" rx="3" fill="#dec092" stroke="#280b19" stroke-width="1.6"/>
+          <rect x="${(ox + w7 * 0.46).toFixed(1)}" y="${(oy + w7 - thick - 1).toFixed(1)}" width="${(cell * 0.56).toFixed(1)}" height="${(thick + 2).toFixed(1)}" rx="3" fill="#dec092" stroke="#280b19" stroke-width="1.6"/>
+          <rect x="${(ox - 1).toFixed(1)}" y="${(oy + w7 * 0.46).toFixed(1)}" width="${(thick + 2).toFixed(1)}" height="${(cell * 0.56).toFixed(1)}" rx="3" fill="#dec092" stroke="#280b19" stroke-width="1.6"/>
+          <rect x="${(ox + w7 - thick - 1).toFixed(1)}" y="${(oy + w7 * 0.46).toFixed(1)}" width="${(thick + 2).toFixed(1)}" height="${(cell * 0.56).toFixed(1)}" rx="3" fill="#dec092" stroke="#280b19" stroke-width="1.6"/>
+          <!-- Deep forest-green solid inner square with subtle dark leaf-blade silhouettes -->
+          <rect x="${ix.toFixed(1)}" y="${iy.toFixed(1)}" width="${w3.toFixed(1)}" height="${w3.toFixed(1)}" rx="${(cell * 0.25).toFixed(1)}" fill="#143d29" stroke="#0c2619" stroke-width="2"/>
+          <path d="M${(ix + w3 * 0.22).toFixed(1)} ${(iy + w3 * 0.85).toFixed(1)} Q${(ix + w3 * 0.35).toFixed(1)} ${(iy + w3 * 0.35).toFixed(1)} ${(ix + w3 * 0.72).toFixed(1)} ${(iy + w3 * 0.18).toFixed(1)} Q${(ix + w3 * 0.52).toFixed(1)} ${(iy + w3 * 0.58).toFixed(1)} ${(ix + w3 * 0.22).toFixed(1)} ${(iy + w3 * 0.85).toFixed(1)} Z" fill="#0c2619" opacity="0.65"/>
+          <path d="M${(ix + w3 * 0.78).toFixed(1)} ${(iy + w3 * 0.82).toFixed(1)} Q${(ix + w3 * 0.65).toFixed(1)} ${(iy + w3 * 0.45).toFixed(1)} ${(ix + w3 * 0.32).toFixed(1)} ${(iy + w3 * 0.28).toFixed(1)} Q${(ix + w3 * 0.55).toFixed(1)} ${(iy + w3 * 0.62).toFixed(1)} ${(ix + w3 * 0.78).toFixed(1)} ${(iy + w3 * 0.82).toFixed(1)} Z" fill="#0c2619" opacity="0.55"/>
+          <!-- Symmetrical green leafy tops bursting from upper corners -->
+          <path d="M${(ox + cell * 0.5).toFixed(1)} ${(oy + cell * 0.5).toFixed(1)} Q${(ox - cell * 0.9).toFixed(1)} ${(oy - cell * 0.9).toFixed(1)} ${(ox - cell * 1.3).toFixed(1)} ${(oy - cell * 0.2).toFixed(1)} Q${(ox - cell * 0.4).toFixed(1)} ${(oy - cell * 0.2).toFixed(1)} ${(ox + cell * 0.5).toFixed(1)} ${(oy + cell * 0.5).toFixed(1)} Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="1.6"/>
+          <path d="M${(ox + cell * 0.5).toFixed(1)} ${(oy + cell * 0.5).toFixed(1)} Q${(ox + cell * 0.1).toFixed(1)} ${(oy - cell * 1.2).toFixed(1)} ${(ox + cell * 0.9).toFixed(1)} ${(oy - cell * 1.35).toFixed(1)} Q${(ox + cell * 0.4).toFixed(1)} ${(oy - cell * 0.35).toFixed(1)} ${(ox + cell * 0.5).toFixed(1)} ${(oy + cell * 0.5).toFixed(1)} Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="1.6"/>
+          <path d="M${(ox + w7 - cell * 0.5).toFixed(1)} ${(oy + cell * 0.5).toFixed(1)} Q${(ox + w7 + cell * 0.9).toFixed(1)} ${(oy - cell * 0.9).toFixed(1)} ${(ox + w7 + cell * 1.3).toFixed(1)} ${(oy - cell * 0.2).toFixed(1)} Q${(ox + w7 + cell * 0.4).toFixed(1)} ${(oy - cell * 0.2).toFixed(1)} ${(ox + w7 - cell * 0.5).toFixed(1)} ${(oy + cell * 0.5).toFixed(1)} Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="1.6"/>
+          <path d="M${(ox + w7 - cell * 0.5).toFixed(1)} ${(oy + cell * 0.5).toFixed(1)} Q${(ox + w7 - cell * 0.1).toFixed(1)} ${(oy - cell * 1.2).toFixed(1)} ${(ox + w7 - cell * 0.9).toFixed(1)} ${(oy - cell * 1.35).toFixed(1)} Q${(ox + w7 - cell * 0.4).toFixed(1)} ${(oy - cell * 0.35).toFixed(1)} ${(ox + w7 - cell * 0.5).toFixed(1)} ${(oy + cell * 0.5).toFixed(1)} Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="1.6"/>
         </g>
       `;
     };
 
-    const fTL = purpleFinder(margin, margin);
-    const fTR = purpleFinder(margin + (count - 7) * cell, margin);
-    const fBL = purpleFinder(margin, margin + (count - 7) * cell);
+    const fTL = botanicalFinder(margin, margin);
+    const fTR = botanicalFinder(margin + (count - 7) * cell, margin);
+    const fBL = botanicalFinder(margin, margin + (count - 7) * cell);
 
-    // Ornamental Border: Irregular-height & irregular-thickness segmented purple sugarcane stalks + varied sprouting leaves
+    // Ornamental Border: Irregular-height segmented purple sugarcane stalks + lush arching leaf crowns + neatly stacked cut pieces at bottom corners
     const borderStalks = [];
-    const segLengths = [54, 78, 62, 88, 50, 74, 82, 58, 90, 66];
-    const thicknesses = [14, 19, 16, 21, 15, 18, 20, 16];
-    const bPad = 48;
+    const segLengths = [58, 80, 64, 90, 54, 76, 84, 60];
+    const bPad = 56;
 
-    const drawIrregularBorderLeaf = (lx, ly, angle, scale, color) =>
-      `<g transform="translate(${lx}, ${ly}) rotate(${angle}) scale(${scale})">` +
-      `<path d="M0 0 Q-12 -32 -4 -58 Q10 -26 0 0 Z" fill="${color}" stroke="#1e3a1e" stroke-width="1.6"/>` +
-      `<path d="M0 0 Q14 -24 28 -44 Q12 -14 0 0 Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="1.5"/>` +
-      `</g>`;
-
-    // Top & Bottom horizontal irregular stalks
-    let xPos = bPad + 30;
+    let xPos = bPad + 36;
     let idx = 0;
-    while (xPos < size - bPad - 55) {
+    while (xPos < size - bPad - 58) {
       const segW = segLengths[idx % segLengths.length];
-      const thTop = thicknesses[idx % thicknesses.length];
-      const thBot = thicknesses[(idx + 3) % thicknesses.length];
-      const yOffTop = ((idx % 3) - 1) * 2.5;
-      const yOffBot = (((idx + 1) % 3) - 1) * 2.5;
-      const actualW = Math.min(segW - 5, size - bPad - 45 - xPos);
-      if (actualW > 18) {
+      const actualW = Math.min(segW - 5, size - bPad - 46 - xPos);
+      if (actualW > 20) {
         borderStalks.push(
-          `<rect x="${xPos}" y="${bPad - thTop / 2 + yOffTop}" width="${actualW}" height="${thTop}" rx="6" fill="#632645" stroke="#2d0f1e" stroke-width="2"/>` +
-          `<rect x="${xPos + actualW - 3}" y="${bPad - thTop / 2 - 1 + yOffTop}" width="7" height="${thTop + 2}" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>` +
-          `<rect x="${xPos}" y="${size - bPad - thBot / 2 + yOffBot}" width="${actualW}" height="${thBot}" rx="6" fill="#5d2341" stroke="#2d0f1e" stroke-width="2"/>` +
-          `<rect x="${xPos + actualW - 3}" y="${size - bPad - thBot / 2 - 1 + yOffBot}" width="7" height="${thBot + 2}" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>`
+          `<rect x="${xPos}" y="${bPad - 9}" width="${actualW}" height="18" rx="6" fill="url(#caneGrad)" stroke="#280b19" stroke-width="2"/>` +
+          `<rect x="${xPos + actualW - 3}" y="${bPad - 10}" width="7" height="20" rx="2" fill="#dec092" stroke="#280b19" stroke-width="1.5"/>` +
+          `<rect x="${xPos}" y="${size - bPad - 9}" width="${actualW}" height="18" rx="6" fill="url(#caneGrad)" stroke="#280b19" stroke-width="2"/>` +
+          `<rect x="${xPos + actualW - 3}" y="${size - bPad - 10}" width="7" height="20" rx="2" fill="#dec092" stroke="#280b19" stroke-width="1.5"/>`
         );
-        if (idx % 2 === 0) {
-          borderStalks.push(drawIrregularBorderLeaf(xPos + actualW, bPad + yOffTop, (idx % 2 === 0 ? -25 : 25), 0.75 + (idx % 3) * 0.2, '#65a30d'));
-          borderStalks.push(drawIrregularBorderLeaf(xPos + actualW, size - bPad + yOffBot, (idx % 2 === 0 ? 155 : -155), 0.7 + (idx % 3) * 0.22, '#4d7c0f'));
-        }
       }
       xPos += segW;
       idx++;
     }
 
-    // Left & Right vertical irregular stalks (varying heights & node joints)
-    let yPos = bPad + 30;
+    let yPos = bPad + 36;
     idx = 0;
-    while (yPos < size - bPad - 55) {
+    while (yPos < size - bPad - 58) {
       const segH = segLengths[(idx + 2) % segLengths.length];
-      const thL = thicknesses[(idx + 1) % thicknesses.length];
-      const thR = thicknesses[(idx + 4) % thicknesses.length];
-      const xOffL = ((idx % 3) - 1) * 3;
-      const xOffR = (((idx + 2) % 3) - 1) * 3;
-      const actualH = Math.min(segH - 5, size - bPad - 45 - yPos);
-      if (actualH > 18) {
+      const actualH = Math.min(segH - 5, size - bPad - 46 - yPos);
+      if (actualH > 20) {
         borderStalks.push(
-          `<rect x="${bPad - thL / 2 + xOffL}" y="${yPos}" width="${thL}" height="${actualH}" rx="6" fill="#632645" stroke="#2d0f1e" stroke-width="2"/>` +
-          `<rect x="${bPad - thL / 2 - 1 + xOffL}" y="${yPos + actualH - 3}" width="${thL + 2}" height="7" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>` +
-          `<rect x="${size - bPad - thR / 2 + xOffR}" y="${yPos}" width="${thR}" height="${actualH}" rx="6" fill="#5d2341" stroke="#2d0f1e" stroke-width="2"/>` +
-          `<rect x="${size - bPad - thR / 2 - 1 + xOffR}" y="${yPos + actualH - 3}" width="${thR + 2}" height="7" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>`
+          `<rect x="${bPad - 9}" y="${yPos}" width="18" height="${actualH}" rx="6" fill="url(#caneGrad)" stroke="#280b19" stroke-width="2"/>` +
+          `<rect x="${bPad - 10}" y="${yPos + actualH - 3}" width="20" height="7" rx="2" fill="#dec092" stroke="#280b19" stroke-width="1.5"/>` +
+          `<rect x="${size - bPad - 9}" y="${yPos}" width="18" height="${actualH}" rx="6" fill="url(#caneGrad)" stroke="#280b19" stroke-width="2"/>` +
+          `<rect x="${size - bPad - 10}" y="${yPos + actualH - 3}" width="20" height="7" rx="2" fill="#dec092" stroke="#280b19" stroke-width="1.5"/>`
         );
-        if (idx % 2 === 1) {
-          borderStalks.push(drawIrregularBorderLeaf(bPad + xOffL, yPos + actualH, -55 - (idx % 3) * 12, 0.8 + (idx % 3) * 0.25, '#65a30d'));
-          borderStalks.push(drawIrregularBorderLeaf(size - bPad + xOffR, yPos + actualH, 55 + (idx % 3) * 12, 0.8 + (idx % 3) * 0.25, '#4d7c0f'));
-        }
       }
       yPos += segH;
       idx++;
     }
 
-    // Secondary shorter irregular-height sugarcane stalks along left & right edges
-    borderStalks.push(
-      `<rect x="20" y="${size * 0.56}" width="13" height="${size * 0.36}" rx="5" fill="#783357" stroke="#2d0f1e" stroke-width="2"/>` +
-      `<rect x="${size - 33}" y="${size * 0.42}" width="14" height="${size * 0.5}" rx="5" fill="#783357" stroke="#2d0f1e" stroke-width="2"/>` +
-      drawIrregularBorderLeaf(26, size * 0.56, -20, 1.1, '#84cc16') +
-      drawIrregularBorderLeaf(size - 26, size * 0.42, 22, 1.15, '#65a30d')
-    );
-
-    // Lush leafy tops at top-left and top-right corners + sliced cane rounds at bottom corners
-    const cornerFoliage = `
+    // Lush arching leafy crowns at upper corners + neatly stacked cut sugarcane pieces at bottom corners
+    const cornerArt = `
       <g>
-        <!-- Top-left leafy sugarcane crown -->
-        <path d="M52 60 Q18 15 8 4 Q32 22 52 60 Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="2"/>
-        <path d="M52 60 Q56 12 72 2 Q62 32 52 60 Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="2"/>
-        <path d="M52 60 Q92 22 135 28 Q90 42 52 60 Z" fill="#4d7c0f" stroke="#1e3a1e" stroke-width="2"/>
-        <path d="M52 60 Q14 70 8 118 Q28 84 52 60 Z" fill="#4d7c0f" stroke="#1e3a1e" stroke-width="2"/>
-        <!-- Top-right leafy sugarcane crown -->
-        <path d="M${size - 52} 60 Q${size - 18} 15 ${size - 8} 4 Q${size - 32} 22 ${size - 52} 60 Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="2"/>
-        <path d="M${size - 52} 60 Q${size - 56} 12 ${size - 72} 2 Q${size - 62} 32 ${size - 52} 60 Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="2"/>
-        <path d="M${size - 52} 60 Q${size - 92} 22 ${size - 135} 28 Q${size - 90} 42 ${size - 52} 60 Z" fill="#4d7c0f" stroke="#1e3a1e" stroke-width="2"/>
-        <path d="M${size - 52} 60 Q${size - 14} 70 ${size - 8} 118 Q${size - 28} 84 ${size - 52} 60 Z" fill="#4d7c0f" stroke="#1e3a1e" stroke-width="2"/>
-        <!-- Bottom-left sliced sugarcane round & leaves -->
-        <path d="M52 ${size - 52} Q22 ${size - 95} 18 ${size - 125} Q40 ${size - 90} 52 ${size - 52} Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="2"/>
-        <ellipse cx="64" cy="${size - 48}" rx="18" ry="12" fill="#f3e5ab" stroke="#5d2341" stroke-width="4"/>
-        <ellipse cx="92" cy="${size - 38}" rx="16" ry="10" fill="#f3e5ab" stroke="#5d2341" stroke-width="4"/>
-        <!-- Bottom-right sliced sugarcane round & leaves -->
-        <path d="M${size - 52} ${size - 52} Q${size - 22} ${size - 95} ${size - 18} ${size - 125} Q${size - 40} ${size - 90} ${size - 52} ${size - 52} Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="2"/>
-        <ellipse cx="${size - 64}" cy="${size - 48}" rx="18" ry="12" fill="#f3e5ab" stroke="#5d2341" stroke-width="4"/>
-        <ellipse cx="${size - 92}" cy="${size - 38}" rx="16" ry="10" fill="#f3e5ab" stroke="#5d2341" stroke-width="4"/>
+        <!-- Top-left graceful arching sugarcane leaf crown -->
+        <path d="M58 64 Q16 18 14 4 Q38 24 58 64 Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+        <path d="M58 64 Q64 12 96 6 Q72 34 58 64 Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+        <path d="M58 64 Q112 24 164 42 Q106 46 58 64 Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+        <path d="M58 64 Q14 86 16 142 Q34 98 58 64 Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+        <!-- Top-right graceful arching sugarcane leaf crown -->
+        <path d="M${size - 58} 64 Q${size - 16} 18 ${size - 14} 4 Q${size - 38} 24 ${size - 58} 64 Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+        <path d="M${size - 58} 64 Q${size - 64} 12 ${size - 96} 6 Q${size - 72} 34 ${size - 58} 64 Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+        <path d="M${size - 58} 64 Q${size - 112} 24 ${size - 164} 42 Q${size - 106} 46 ${size - 58} 64 Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+        <path d="M${size - 58} 64 Q${size - 14} 86 ${size - 16} 142 Q${size - 34} 98 ${size - 58} 64 Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+        <!-- Bottom-left neatly stacked cut sugarcane pieces -->
+        <g>
+          <path d="M56 ${size - 58} Q20 ${size - 106} 22 ${size - 150} Q44 ${size - 102} 56 ${size - 58} Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+          <ellipse cx="64" cy="${size - 50}" rx="17" ry="11" fill="#f5e6b3" stroke="#5d2341" stroke-width="4.5"/>
+          <ellipse cx="94" cy="${size - 44}" rx="15" ry="10" fill="#f5e6b3" stroke="#5d2341" stroke-width="4.5"/>
+          <ellipse cx="78" cy="${size - 64}" rx="14" ry="9" fill="#f5e6b3" stroke="#5d2341" stroke-width="4.5"/>
+        </g>
+        <!-- Bottom-right neatly stacked cut sugarcane pieces -->
+        <g>
+          <path d="M${size - 56} ${size - 58} Q${size - 20} ${size - 106} ${size - 22} ${size - 150} Q${size - 44} ${size - 102} ${size - 56} ${size - 58} Z" fill="url(#leafGrad)" stroke="#143d29" stroke-width="2"/>
+          <ellipse cx="${size - 64}" cy="${size - 50}" rx="17" ry="11" fill="#f5e6b3" stroke="#5d2341" stroke-width="4.5"/>
+          <ellipse cx="${size - 94}" cy="${size - 44}" rx="15" ry="10" fill="#f5e6b3" stroke="#5d2341" stroke-width="4.5"/>
+          <ellipse cx="${size - 78}" cy="${size - 64}" rx="14" ry="9" fill="#f5e6b3" stroke="#5d2341" stroke-width="4.5"/>
+        </g>
       </g>
     `;
 
-    // Center Circular White Medallion framed by two symmetrical curved sugarcane stalks & green leaves
+    // Center Circular White Medallion framed by two symmetrical curved purple sugarcane stalks crisscrossed at top & bottom
     const cx = size / 2;
     const cy = size / 2;
     const badgeR = gridPx * 0.148;
 
     const svg = `
       <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
-        <rect width="${size}" height="${size}" fill="#f9f6ee"/>
+        <defs>
+          <linearGradient id="caneGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#7d3257"/>
+            <stop offset="55%" stop-color="#5d2341"/>
+            <stop offset="100%" stop-color="#3f142b"/>
+          </linearGradient>
+          <linearGradient id="leafGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stop-color="#84cc16"/>
+            <stop offset="55%" stop-color="#4d9a2a"/>
+            <stop offset="100%" stop-color="#15803d"/>
+          </linearGradient>
+        </defs>
+        <rect width="${size}" height="${size}" fill="#ffffff"/>
+        <rect x="28" y="28" width="${size - 56}" height="${size - 56}" rx="34" fill="#f9f6ee"/>
         ${borderStalks.join('\n')}
-        ${cornerFoliage}
+        ${cornerArt}
         ${fTL}
         ${fTR}
         ${fBL}
         ${caneBlocks.join('\n')}
-        ${leafAccents.join('\n')}
-        <!-- Center Circular Medallion -->
+        ${leafCrowns.join('\n')}
+        <!-- Center Circular Medallion with Crisscrossed Curved Sugarcane Stalks -->
         <g>
-          <circle cx="${cx}" cy="${cy}" r="${badgeR + 6}" fill="#f9f6ee"/>
-          <circle cx="${cx}" cy="${cy}" r="${badgeR}" fill="#ffffff" stroke="#1b4332" stroke-width="5"/>
-          <!-- Symmetrical curved sugarcane stalks & lush green leaves inside left/right of medallion -->
-          <path d="M ${cx - badgeR + 22} ${cy + badgeR * 0.62} Q ${cx - badgeR + 6} ${cy} ${cx - badgeR + 24} ${cy - badgeR * 0.56}" fill="none" stroke="#5d2341" stroke-width="9" stroke-linecap="round"/>
-          <path d="M ${cx + badgeR - 22} ${cy + badgeR * 0.62} Q ${cx + badgeR - 6} ${cy} ${cx + badgeR - 24} ${cy - badgeR * 0.56}" fill="none" stroke="#5d2341" stroke-width="9" stroke-linecap="round"/>
-          <path d="M ${cx - badgeR + 18} ${cy - badgeR * 0.25} Q ${cx - badgeR - 4} ${cy - badgeR * 0.55} ${cx - badgeR + 22} ${cy - badgeR * 0.78}" fill="none" stroke="#65a30d" stroke-width="5.5" stroke-linecap="round"/>
-          <path d="M ${cx + badgeR - 18} ${cy - badgeR * 0.25} Q ${cx + badgeR + 4} ${cy - badgeR * 0.55} ${cx + badgeR - 22} ${cy - badgeR * 0.78}" fill="none" stroke="#65a30d" stroke-width="5.5" stroke-linecap="round"/>
+          <circle cx="${cx}" cy="${cy}" r="${badgeR + 12}" fill="#f9f6ee"/>
+          <path d="M ${cx - badgeR * 0.25} ${cy + badgeR + 8} Q ${cx - badgeR - 22} ${cy} ${cx + badgeR * 0.22} ${cy - badgeR - 8}" fill="none" stroke="url(#caneGrad)" stroke-width="11" stroke-linecap="round"/>
+          <path d="M ${cx + badgeR * 0.25} ${cy + badgeR + 8} Q ${cx + badgeR + 22} ${cy} ${cx - badgeR * 0.22} ${cy - badgeR - 8}" fill="none" stroke="url(#caneGrad)" stroke-width="11" stroke-linecap="round"/>
+          <path d="M ${cx - badgeR - 4} ${cy - badgeR * 0.35} Q ${cx - badgeR - 44} ${cy - badgeR * 0.85} ${cx - badgeR * 0.55} ${cy - badgeR - 14}" fill="none" stroke="url(#leafGrad)" stroke-width="7" stroke-linecap="round"/>
+          <path d="M ${cx + badgeR + 4} ${cy - badgeR * 0.35} Q ${cx + badgeR + 44} ${cy - badgeR * 0.85} ${cx + badgeR * 0.55} ${cy - badgeR - 14}" fill="none" stroke="url(#leafGrad)" stroke-width="7" stroke-linecap="round"/>
+          <circle cx="${cx}" cy="${cy}" r="${badgeR}" fill="#ffffff" stroke="#143d29" stroke-width="5"/>
         </g>
       </svg>
     `;
@@ -438,7 +408,7 @@ module.exports = function createFeedbackModule(deps) {
 
     if (logoPath && fs.existsSync(logoPath)) {
       try {
-        const logoSize = Math.round(badgeR * 1.32);
+        const logoSize = Math.round(badgeR * 1.44);
         const logoBuf = await sharp(logoPath)
           .resize(logoSize, logoSize, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } })
           .png()
