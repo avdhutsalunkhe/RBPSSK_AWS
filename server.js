@@ -606,6 +606,17 @@ app.use(helmet({
 
 // CORS Handler (uses ALLOWED_ORIGINS / FRONTEND_URL from .env when configured)
 app.use((req, res, next) => {
+  if (req.path.startsWith('/api/public/feedback')) {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept');
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204);
+    }
+    return next();
+  }
+
   const origin = req.headers.origin;
   if (origin) {
     const isAllowed = ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin);
