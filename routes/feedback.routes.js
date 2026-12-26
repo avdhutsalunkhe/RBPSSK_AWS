@@ -641,12 +641,20 @@ module.exports = function createFeedbackModule(deps) {
     }
     const settings = await getSettings();
     const effectiveLogo = getEffectiveLogoPath(settings);
+    let logoDataUrl = settings.logoBase64 || null;
+    if (!logoDataUrl && effectiveLogo && fs.existsSync(effectiveLogo)) {
+      try {
+        const buf = await fs.promises.readFile(effectiveLogo);
+        logoDataUrl = `data:image/png;base64,${buf.toString('base64')}`;
+      } catch {}
+    }
     res.json({
       title: form.title,
       hexToken: form.hexToken,
       organizationName: settings.organizationName || '',
-      hasLogo: Boolean(effectiveLogo),
-      logoUrl: effectiveLogo ? '/api/public/feedback/logo/image' : null,
+      hasLogo: Boolean(effectiveLogo || logoDataUrl),
+      logoUrl: (effectiveLogo || logoDataUrl) ? '/api/public/feedback/logo/image' : null,
+      logoDataUrl,
       defaultLanguage: settings.defaultLanguage || 'mr'
     });
   });

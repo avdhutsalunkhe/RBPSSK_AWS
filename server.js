@@ -595,6 +595,7 @@ app.use(helmet({
     }
   },
   crossOriginEmbedderPolicy: false,
+  crossOriginResourcePolicy: { policy: 'cross-origin' },
   crossOriginOpenerPolicy: (COOKIE_SECURE && NODE_ENV === 'production') ? { policy: 'same-origin' } : false,
   originAgentCluster: false,
   hsts: (COOKIE_SECURE && NODE_ENV === 'production') ? {
