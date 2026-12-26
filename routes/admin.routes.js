@@ -1029,9 +1029,18 @@ module.exports = function createAdminRoutes(deps) {
       portalIds = Array.isArray(raw) ? raw : (raw?.portalIds || []);
     }
 
+    let targetUser = null;
+    if (deps.db && deps.db.getUserById) {
+      try {
+        targetUser = await deps.db.getUserById(userId);
+      } catch (e) {}
+    }
+
     try {
-      const users = await readJsonFile(USERS_FILE, []);
-      const targetUser = users.find(u => u.id === userId);
+      if (!targetUser) {
+        const users = await readJsonFile(USERS_FILE, []);
+        targetUser = users.find(u => u.id === userId) || null;
+      }
       if (targetUser && targetUser.canAccessCrushing !== undefined) {
         canAccessCrushing = Boolean(targetUser.canAccessCrushing);
       } else if (targetUser && targetUser.username === '2668') {
