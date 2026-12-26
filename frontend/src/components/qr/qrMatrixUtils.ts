@@ -26,11 +26,11 @@ export function isFinderCell(row: number, col: number, size: number): boolean {
 
 /**
  * Checks whether (row, col) lies inside the circular center safe zone reserved for the logo medallion.
- * Uses ~21% diameter (radius = 0.105 * size), safely covered by Error Correction Level 'H' (30%).
+ * Kept compact (~19% diameter, ~3% area) so Error Correction Level 'H' (30%) has huge headroom for old scanners.
  */
 export function isCenterSafeCell(row: number, col: number, size: number): boolean {
   const center = size / 2;
-  const clearRadius = size * 0.155;
+  const clearRadius = size * 0.112;
   return Math.hypot(row + 0.5 - center, col + 0.5 - center) < clearRadius;
 }
 
