@@ -88,6 +88,7 @@ export function FeedbackAdminPage() {
   const [creating, setCreating] = useState(false);
   const [editingForm, setEditingForm] = useState(null);
   const [qrPreviewForm, setQrPreviewForm] = useState(null);
+  const [qrStyle, setQrStyle] = useState('classic');
 
   // Reports state
   const [filters, setFilters] = useState({
@@ -524,6 +525,30 @@ export function FeedbackAdminPage() {
             <Button type="submit" loading={creating} icon={Plus}>{t.createBtn}</Button>
           </form>
 
+          <div className="flex flex-wrap items-center justify-between gap-2 bg-white rounded-2xl px-4 py-3 border border-surface-200/80 shadow-card">
+            <span className="text-xs font-bold text-surface-700">QR Design Style:</span>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setQrStyle('classic')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                  qrStyle === 'classic' ? 'bg-slate-900 text-white' : 'bg-surface-100 text-surface-600 hover:bg-surface-200'
+                }`}
+              >
+                Classic QR
+              </button>
+              <button
+                type="button"
+                onClick={() => setQrStyle('sugarcane')}
+                className={`px-3 py-1.5 rounded-xl text-xs font-semibold transition-colors ${
+                  qrStyle === 'sugarcane' ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100'
+                }`}
+              >
+                Sugarcane Artistic QR
+              </button>
+            </div>
+          </div>
+
           <div className="auto-grid-portals gap-5">
             {forms.map((f) => (
               <div key={f._id} className="bg-white rounded-3xl p-5 border border-surface-200/80 shadow-card flex flex-col justify-between gap-4">
@@ -541,7 +566,7 @@ export function FeedbackAdminPage() {
                     </div>
                   </div>
                   <img
-                    src={`${apiBase}/api/feedback/forms/${f._id}/qr?v=${settings.updatedAt || ''}`}
+                    src={`${apiBase}/api/feedback/forms/${f._id}/qr?style=${qrStyle}&v=${settings.updatedAt || ''}`}
                     alt="QR"
                     className="w-20 h-20 rounded-xl border border-surface-200 shrink-0 cursor-pointer"
                     onClick={() => setQrPreviewForm(f)}
@@ -567,13 +592,13 @@ export function FeedbackAdminPage() {
                     <Eye className="w-3.5 h-3.5" /> Preview
                   </button>
                   <a
-                    href={`${apiBase}/api/feedback/forms/${f._id}/qr/download`}
+                    href={`${apiBase}/api/feedback/forms/${f._id}/qr/download?style=${qrStyle}`}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-surface-50 hover:bg-surface-100 text-xs font-semibold text-surface-700"
                   >
                     <Download className="w-3.5 h-3.5" /> PNG
                   </a>
                   <a
-                    href={`${apiBase}/api/feedback/forms/${f._id}/qr/pdf`}
+                    href={`${apiBase}/api/feedback/forms/${f._id}/qr/pdf?style=${qrStyle}`}
                     className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-orange-50 hover:bg-orange-100 text-xs font-semibold text-orange-700"
                   >
                     <FileText className="w-3.5 h-3.5" /> Poster PDF
@@ -831,17 +856,33 @@ export function FeedbackAdminPage() {
               <X className="w-5 h-5" />
             </button>
             <h3 className="text-base font-bold text-surface-900 pr-6">{qrPreviewForm.title}</h3>
+            <div className="flex justify-center gap-2">
+              <button
+                type="button"
+                onClick={() => setQrStyle('classic')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold ${qrStyle === 'classic' ? 'bg-slate-900 text-white' : 'bg-surface-100 text-surface-600'}`}
+              >
+                Classic
+              </button>
+              <button
+                type="button"
+                onClick={() => setQrStyle('sugarcane')}
+                className={`px-3 py-1 rounded-lg text-xs font-semibold ${qrStyle === 'sugarcane' ? 'bg-emerald-700 text-white' : 'bg-emerald-50 text-emerald-700'}`}
+              >
+                Sugarcane
+              </button>
+            </div>
             <img
-              src={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr?v=${Date.now()}`}
+              src={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr?style=${qrStyle}&v=${Date.now()}`}
               alt="QR Preview"
               className="w-[min(100%,15rem)] h-auto aspect-square mx-auto rounded-2xl border border-surface-200"
             />
             <p className="text-xs font-mono text-surface-500 break-all">{qrPreviewForm.publicUrl}</p>
             <div className="flex flex-wrap justify-center gap-2">
-              <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/download`} className="px-4 py-2 rounded-xl bg-surface-900 text-white text-xs font-semibold">
+              <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/download?style=${qrStyle}`} className="px-4 py-2 rounded-xl bg-surface-900 text-white text-xs font-semibold">
                 Download PNG
               </a>
-              <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/pdf`} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold">
+              <a href={`${apiBase}/api/feedback/forms/${qrPreviewForm._id}/qr/pdf?style=${qrStyle}`} className="px-4 py-2 rounded-xl bg-orange-600 text-white text-xs font-semibold">
                 Poster PDF
               </a>
             </div>

@@ -187,6 +187,130 @@ module.exports = function createFeedbackModule(deps) {
     return await readJsonFile(RESPONSES_FALLBACK, []);
   }
 
+  // Artistic Sugarcane QR Code Generation Engine (keeps 100% scannable grid + circular logo badge)
+  async function generateSugarcaneQrPngForForm(hexToken, settingsDoc) {
+    const publicUrl = `${PUBLIC_PORTAL_URL}/form?${hexToken}`;
+    const qr = qrcode.create(publicUrl, { errorCorrectionLevel: 'H' });
+    const count = qr.modules.size;
+    const size = 1200;
+    const margin = 120;
+    const gridPx = size - margin * 2;
+    const cell = gridPx / count;
+
+    const isFinder = (r, c) =>
+      (r < 7 && c < 7) ||
+      (r < 7 && c >= count - 7) ||
+      (r >= count - 7 && c < 7);
+
+    const centerIdx = count / 2;
+    const badgeClearRadius = count * 0.16;
+
+    const moduleShapes = [];
+    for (let r = 0; r < count; r++) {
+      for (let c = 0; c < count; c++) {
+        if (isFinder(r, c)) continue;
+        const distFromCenter = Math.hypot(r + 0.5 - centerIdx, c + 0.5 - centerIdx);
+        if (distFromCenter < badgeClearRadius) continue;
+
+        if (qr.modules.get(r, c)) {
+          const x = margin + c * cell;
+          const y = margin + r * cell;
+          const isEven = (r + c) % 2 === 0;
+          const fill = isEven ? '#064e3b' : '#065f46';
+          // Crisp high-contrast square module with subtle sugarcane node line
+          moduleShapes.push(
+            `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(cell + 0.3).toFixed(2)}" height="${(cell + 0.3).toFixed(2)}" rx="${(cell * 0.14).toFixed(2)}" fill="${fill}"/>`
+          );
+          if ((r * 7 + c * 13) % 11 === 0) {
+            // Subtle golden-green node accent inside dark module
+            moduleShapes.push(
+              `<line x1="${(x + cell * 0.2).toFixed(2)}" y1="${(y + cell * 0.5).toFixed(2)}" x2="${(x + cell * 0.8).toFixed(2)}" y2="${(y + cell * 0.5).toFixed(2)}" stroke="#84cc16" stroke-width="${(cell * 0.1).toFixed(2)}" stroke-linecap="round" opacity="0.75"/>`
+            );
+          }
+        }
+      }
+    }
+
+    // Stylized Sugarcane Finder Patterns (3 corners)
+    const finderBlock = (ox, oy) => {
+      const w7 = cell * 7;
+      const w5 = cell * 5;
+      const w3 = cell * 3;
+      return `
+        <g>
+          <rect x="${ox}" y="${oy}" width="${w7}" height="${w7}" rx="${cell * 0.9}" fill="#052e16"/>
+          <rect x="${ox + cell}" y="${oy + cell}" width="${w5}" height="${w5}" rx="${cell * 0.5}" fill="#fcfbf7"/>
+          <rect x="${ox + cell * 2}" y="${oy + cell * 2}" width="${w3}" height="${w3}" rx="${cell * 0.45}" fill="#064e3b"/>
+          <path d="M${ox - cell * 0.5} ${oy + w7 * 0.85} Q${ox - cell * 1.1} ${oy + w7 * 0.35} ${ox + cell * 0.3} ${oy - cell * 0.45}" fill="none" stroke="#15803d" stroke-width="${cell * 0.32}" stroke-linecap="round"/>
+          <path d="M${ox + w7 * 0.15} ${oy - cell * 0.4} Q${ox + w7 * 0.55} ${oy - cell * 1.0} ${ox + w7 * 0.95} ${oy - cell * 0.25}" fill="none" stroke="#65a30d" stroke-width="${cell * 0.24}" stroke-linecap="round"/>
+        </g>
+      `;
+    };
+
+    const fTL = finderBlock(margin, margin);
+    const fTR = finderBlock(margin + (count - 7) * cell, margin);
+    const fBL = finderBlock(margin, margin + (count - 7) * cell);
+
+    // Symmetrical curved sugarcane stalks & leaves framing the center circular badge
+    const cx = size / 2;
+    const cy = size / 2;
+    const badgeR = gridPx * 0.145;
+
+    const svg = `
+      <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
+        <rect width="${size}" height="${size}" fill="#ffffff"/>
+        <rect x="44" y="44" width="${size - 88}" height="${size - 88}" rx="48" fill="#fcfbf7" stroke="#dcfce7" stroke-width="6"/>
+        <!-- Subtle plowed field rows in outer quiet frame -->
+        <g opacity="0.22" stroke="#166534" stroke-width="3" stroke-linecap="round">
+          <line x1="80" y1="74" x2="${size - 80}" y2="74" stroke-dasharray="14 14"/>
+          <line x1="80" y1="${size - 74}" x2="${size - 80}" y2="${size - 74}" stroke-dasharray="14 14"/>
+        </g>
+        <!-- Slender corner sugarcane stalks -->
+        <g stroke="#16a34a" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.7">
+          <path d="M 68 ${size * 0.35} C 56 ${size * 0.45}, 56 ${size * 0.55}, 68 ${size * 0.65}"/>
+          <path d="M ${size - 68} ${size * 0.35} C ${size - 56} ${size * 0.45}, ${size - 56} ${size * 0.55}, ${size - 68} ${size * 0.65}"/>
+        </g>
+        ${fTL}
+        ${fTR}
+        ${fBL}
+        ${moduleShapes.join('\n')}
+        <!-- Symmetrical sugarcane stalks & leaves around center badge -->
+        <g>
+          <path d="M ${cx - badgeR - 14} ${cy + badgeR * 0.85} Q ${cx - badgeR - 34} ${cy} ${cx - badgeR - 6} ${cy - badgeR * 0.92}" fill="none" stroke="#15803d" stroke-width="10" stroke-linecap="round"/>
+          <path d="M ${cx + badgeR + 14} ${cy + badgeR * 0.85} Q ${cx + badgeR + 34} ${cy} ${cx + badgeR + 6} ${cy - badgeR * 0.92}" fill="none" stroke="#15803d" stroke-width="10" stroke-linecap="round"/>
+          <path d="M ${cx - badgeR - 16} ${cy - badgeR * 0.25} Q ${cx - badgeR - 48} ${cy - badgeR * 0.65} ${cx - badgeR - 18} ${cy - badgeR * 0.95}" fill="none" stroke="#84cc16" stroke-width="6" stroke-linecap="round"/>
+          <path d="M ${cx + badgeR + 16} ${cy - badgeR * 0.25} Q ${cx + badgeR + 48} ${cy - badgeR * 0.65} ${cx + badgeR + 18} ${cy - badgeR * 0.95}" fill="none" stroke="#84cc16" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="${cx}" cy="${cy}" r="${badgeR}" fill="#ffffff" stroke="#15803d" stroke-width="6"/>
+        </g>
+      </svg>
+    `;
+
+    const outPath = path.join(QR_DIR, `qr_sugarcane_${hexToken}.png`);
+    const basePng = await sharp(Buffer.from(svg)).png().toBuffer();
+    const logoPath = getEffectiveLogoPath(settingsDoc);
+
+    if (logoPath && fs.existsSync(logoPath)) {
+      try {
+        const logoSize = Math.round(badgeR * 1.45);
+        const logoBuf = await sharp(logoPath)
+          .resize(logoSize, logoSize, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } })
+          .png()
+          .toBuffer();
+
+        await sharp(basePng)
+          .composite([{ input: logoBuf, gravity: 'center' }])
+          .png()
+          .toFile(outPath);
+        return outPath;
+      } catch (err) {
+        console.warn('[FEEDBACK SUGARCANE QR] Logo composite failed:', err.message);
+      }
+    }
+
+    await fs.promises.writeFile(outPath, basePng);
+    return outPath;
+  }
+
   // QR Code Generation Engine (with optional centered logo)
   async function generateQrPngForForm(hexToken, settingsDoc) {
     const publicUrl = `${PUBLIC_PORTAL_URL}/form?${hexToken}`;
@@ -694,12 +818,14 @@ module.exports = function createFeedbackModule(deps) {
     res.json({ success: true });
   });
 
-  // QR Image Preview, PNG Download, Printable Poster PDF
+  // QR Image Preview, PNG Download, Printable Poster PDF (supports ?style=classic|sugarcane)
   protectedRouter.get('/forms/:id/qr', async (req, res) => {
     const form = await findFormById(req.params.id);
     if (!form) return res.status(404).json({ error: 'Form not found.' });
     const settings = await getSettings();
-    const qrPath = await generateQrPngForForm(form.hexToken, settings);
+    const qrPath = req.query.style === 'sugarcane'
+      ? await generateSugarcaneQrPngForForm(form.hexToken, settings)
+      : await generateQrPngForForm(form.hexToken, settings);
     res.sendFile(path.resolve(qrPath));
   });
 
@@ -707,15 +833,21 @@ module.exports = function createFeedbackModule(deps) {
     const form = await findFormById(req.params.id);
     if (!form) return res.status(404).json({ error: 'Form not found.' });
     const settings = await getSettings();
-    const qrPath = await generateQrPngForForm(form.hexToken, settings);
-    res.download(path.resolve(qrPath), `qr-${form.hexToken}.png`);
+    const isSugarcane = req.query.style === 'sugarcane';
+    const qrPath = isSugarcane
+      ? await generateSugarcaneQrPngForForm(form.hexToken, settings)
+      : await generateQrPngForForm(form.hexToken, settings);
+    res.download(path.resolve(qrPath), `qr-${isSugarcane ? 'sugarcane-' : ''}${form.hexToken}.png`);
   });
 
   protectedRouter.get('/forms/:id/qr/pdf', async (req, res) => {
     const form = await findFormById(req.params.id);
     if (!form) return res.status(404).json({ error: 'Form not found.' });
     const settings = await getSettings();
-    const qrPath = await generateQrPngForForm(form.hexToken, settings);
+    const isSugarcane = req.query.style === 'sugarcane';
+    const qrPath = isSugarcane
+      ? await generateSugarcaneQrPngForForm(form.hexToken, settings)
+      : await generateQrPngForForm(form.hexToken, settings);
 
     const doc = new PDFDocument({ size: 'A4', margin: 50 });
     res.setHeader('Content-Type', 'application/pdf');
