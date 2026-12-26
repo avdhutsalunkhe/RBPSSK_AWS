@@ -187,13 +187,13 @@ module.exports = function createFeedbackModule(deps) {
     return await readJsonFile(RESPONSES_FALLBACK, []);
   }
 
-  // Artistic Sugarcane QR Code Generation Engine (keeps 100% scannable grid + circular logo badge)
+  // Artistic Sugarcane QR Code Generation Engine (rich botanical vector style: segmented cane stalks, leaves, plowed rows, tractors, circular logo badge)
   async function generateSugarcaneQrPngForForm(hexToken, settingsDoc) {
     const publicUrl = `${PUBLIC_PORTAL_URL}/form?${hexToken}`;
     const qr = qrcode.create(publicUrl, { errorCorrectionLevel: 'H' });
     const count = qr.modules.size;
     const size = 1200;
-    const margin = 120;
+    const margin = 110;
     const gridPx = size - margin * 2;
     const cell = gridPx / count;
 
@@ -203,55 +203,117 @@ module.exports = function createFeedbackModule(deps) {
       (r >= count - 7 && c < 7);
 
     const centerIdx = count / 2;
-    const badgeClearRadius = count * 0.16;
+    const badgeClearRadius = count * 0.165;
+
+    const isDark = (r, c) => {
+      if (r < 0 || c < 0 || r >= count || c >= count) return false;
+      if (isFinder(r, c)) return false;
+      if (Math.hypot(r + 0.5 - centerIdx, c + 0.5 - centerIdx) < badgeClearRadius) return false;
+      return Boolean(qr.modules.get(r, c));
+    };
 
     const moduleShapes = [];
+    const overlayDetails = [];
+
     for (let r = 0; r < count; r++) {
       for (let c = 0; c < count; c++) {
-        if (isFinder(r, c)) continue;
-        const distFromCenter = Math.hypot(r + 0.5 - centerIdx, c + 0.5 - centerIdx);
-        if (distFromCenter < badgeClearRadius) continue;
+        if (!isDark(r, c)) {
+          // Occasional tiny sprouting cane shoot or leaf in empty spaces adjacent to dark modules
+          if (!isFinder(r, c) && Math.hypot(r + 0.5 - centerIdx, c + 0.5 - centerIdx) >= badgeClearRadius + 0.6) {
+            const hash = (r * 31 + c * 17) % 47;
+            const x = margin + c * cell;
+            const y = margin + r * cell;
+            if (hash === 3 && isDark(r + 1, c)) {
+              overlayDetails.push(
+                `<path d="M${(x + cell * 0.5).toFixed(1)} ${(y + cell).toFixed(1)} Q${(x + cell * 0.45).toFixed(1)} ${(y + cell * 0.45).toFixed(1)} ${(x + cell * 0.18).toFixed(1)} ${(y + cell * 0.2).toFixed(1)}" fill="none" stroke="#4d7c0f" stroke-width="${(cell * 0.11).toFixed(1)}" stroke-linecap="round"/>` +
+                `<path d="M${(x + cell * 0.5).toFixed(1)} ${(y + cell).toFixed(1)} Q${(x + cell * 0.6).toFixed(1)} ${(y + cell * 0.45).toFixed(1)} ${(x + cell * 0.85).toFixed(1)} ${(y + cell * 0.25).toFixed(1)}" fill="none" stroke="#65a30d" stroke-width="${(cell * 0.11).toFixed(1)}" stroke-linecap="round"/>`
+              );
+            } else if (hash === 19 && !isDark(r, c + 1) && isDark(r + 1, c) && isDark(r + 1, c + 1)) {
+              // Tiny green tractor on top of a 2-wide dark field ridge
+              overlayDetails.push(
+                `<g transform="translate(${(x + cell * 0.25).toFixed(1)}, ${(y + cell * 0.2).toFixed(1)}) scale(${(cell / 26).toFixed(3)})">` +
+                `<rect x="6" y="4" width="12" height="10" rx="2" fill="#15803d"/>` +
+                `<rect x="16" y="8" width="10" height="7" rx="1.5" fill="#16a34a"/>` +
+                `<circle cx="10" cy="17" r="4.5" fill="#14532d" stroke="#84cc16" stroke-width="1.2"/>` +
+                `<circle cx="23" cy="18" r="3" fill="#14532d" stroke="#84cc16" stroke-width="1"/>` +
+                `</g>`
+              );
+            }
+          }
+          continue;
+        }
 
-        if (qr.modules.get(r, c)) {
-          const x = margin + c * cell;
-          const y = margin + r * cell;
-          const isEven = (r + c) % 2 === 0;
-          const fill = isEven ? '#064e3b' : '#065f46';
-          // Crisp high-contrast square module with subtle sugarcane node line
-          moduleShapes.push(
-            `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(cell + 0.3).toFixed(2)}" height="${(cell + 0.3).toFixed(2)}" rx="${(cell * 0.14).toFixed(2)}" fill="${fill}"/>`
+        const x = margin + c * cell;
+        const y = margin + r * cell;
+        const hash = (r * 29 + c * 19) % 23;
+        const hasLeft = isDark(r, c - 1);
+        const hasRight = isDark(r, c + 1);
+        const hasUp = isDark(r - 1, c);
+        const hasDown = isDark(r + 1, c);
+
+        // Base crisp high-contrast forest-green module
+        let baseColor = (r + c) % 2 === 0 ? '#144528' : '#1b5432';
+        if (hasLeft && hasRight && !hasUp && hash < 5) {
+          // Plowed soil furrow module (still dark brown/green for high contrast!)
+          baseColor = '#5c341e';
+        }
+
+        moduleShapes.push(
+          `<rect x="${x.toFixed(2)}" y="${y.toFixed(2)}" width="${(cell + 0.35).toFixed(2)}" height="${(cell + 0.35).toFixed(2)}" rx="${(cell * 0.08).toFixed(2)}" fill="${baseColor}"/>`
+        );
+
+        if (baseColor === '#5c341e') {
+          overlayDetails.push(
+            `<path d="M${(x + 1).toFixed(1)} ${(y + cell * 0.35).toFixed(1)} Q${(x + cell * 0.5).toFixed(1)} ${(y + cell * 0.22).toFixed(1)} ${(x + cell - 1).toFixed(1)} ${(y + cell * 0.35).toFixed(1)}" fill="none" stroke="#a1623b" stroke-width="${(cell * 0.09).toFixed(1)}"/>` +
+            `<path d="M${(x + 1).toFixed(1)} ${(y + cell * 0.72).toFixed(1)} Q${(x + cell * 0.5).toFixed(1)} ${(y + cell * 0.58).toFixed(1)} ${(x + cell - 1).toFixed(1)} ${(y + cell * 0.72).toFixed(1)}" fill="none" stroke="#a1623b" stroke-width="${(cell * 0.09).toFixed(1)}"/>`
           );
-          if ((r * 7 + c * 13) % 11 === 0) {
-            // Subtle golden-green node accent inside dark module
-            moduleShapes.push(
-              `<line x1="${(x + cell * 0.2).toFixed(2)}" y1="${(y + cell * 0.5).toFixed(2)}" x2="${(x + cell * 0.8).toFixed(2)}" y2="${(y + cell * 0.5).toFixed(2)}" stroke="#84cc16" stroke-width="${(cell * 0.1).toFixed(2)}" stroke-linecap="round" opacity="0.75"/>`
+        } else if (hasUp || hasDown) {
+          // Segmented sugarcane stalk inside vertical dark module
+          if (hash < 10) {
+            overlayDetails.push(
+              `<rect x="${(x + cell * 0.34).toFixed(1)}" y="${(y + cell * 0.06).toFixed(1)}" width="${(cell * 0.32).toFixed(1)}" height="${(cell * 0.88).toFixed(1)}" rx="${(cell * 0.06).toFixed(1)}" fill="#2e7d32" opacity="0.85"/>` +
+              `<line x1="${(x + cell * 0.3).toFixed(1)}" y1="${(y + cell * 0.5).toFixed(1)}" x2="${(x + cell * 0.7).toFixed(1)}" y2="${(y + cell * 0.5).toFixed(1)}" stroke="#bef264" stroke-width="${(cell * 0.09).toFixed(1)}" stroke-linecap="round"/>`
             );
           }
+        } else if (hash >= 14 && hash <= 17) {
+          // Tiny green leaf cluster inside single dark module
+          overlayDetails.push(
+            `<path d="M${(x + cell * 0.5).toFixed(1)} ${(y + cell * 0.85).toFixed(1)} Q${(x + cell * 0.2).toFixed(1)} ${(y + cell * 0.4).toFixed(1)} ${(x + cell * 0.3).toFixed(1)} ${(y + cell * 0.15).toFixed(1)}" fill="none" stroke="#84cc16" stroke-width="${(cell * 0.11).toFixed(1)}" stroke-linecap="round"/>` +
+            `<path d="M${(x + cell * 0.5).toFixed(1)} ${(y + cell * 0.85).toFixed(1)} Q${(x + cell * 0.8).toFixed(1)} ${(y + cell * 0.4).toFixed(1)} ${(x + cell * 0.7).toFixed(1)} ${(y + cell * 0.15).toFixed(1)}" fill="none" stroke="#65a30d" stroke-width="${(cell * 0.11).toFixed(1)}" stroke-linecap="round"/>`
+          );
         }
       }
     }
 
-    // Stylized Sugarcane Finder Patterns (3 corners)
-    const finderBlock = (ox, oy) => {
+    // Stylized Sugarcane-Wrapped Corner Finder Patterns
+    const sugarcaneFinder = (ox, oy) => {
       const w7 = cell * 7;
       const w5 = cell * 5;
       const w3 = cell * 3;
+      const sw = cell * 0.38;
       return `
         <g>
-          <rect x="${ox}" y="${oy}" width="${w7}" height="${w7}" rx="${cell * 0.9}" fill="#052e16"/>
-          <rect x="${ox + cell}" y="${oy + cell}" width="${w5}" height="${w5}" rx="${cell * 0.5}" fill="#fcfbf7"/>
-          <rect x="${ox + cell * 2}" y="${oy + cell * 2}" width="${w3}" height="${w3}" rx="${cell * 0.45}" fill="#064e3b"/>
-          <path d="M${ox - cell * 0.5} ${oy + w7 * 0.85} Q${ox - cell * 1.1} ${oy + w7 * 0.35} ${ox + cell * 0.3} ${oy - cell * 0.45}" fill="none" stroke="#15803d" stroke-width="${cell * 0.32}" stroke-linecap="round"/>
-          <path d="M${ox + w7 * 0.15} ${oy - cell * 0.4} Q${ox + w7 * 0.55} ${oy - cell * 1.0} ${ox + w7 * 0.95} ${oy - cell * 0.25}" fill="none" stroke="#65a30d" stroke-width="${cell * 0.24}" stroke-linecap="round"/>
+          <rect x="${ox}" y="${oy}" width="${w7}" height="${w7}" rx="${cell * 0.7}" fill="#144528"/>
+          <rect x="${ox + cell}" y="${oy + cell}" width="${w5}" height="${w5}" rx="${cell * 0.4}" fill="#f8f6ef"/>
+          <rect x="${ox + cell * 2}" y="${oy + cell * 2}" width="${w3}" height="${w3}" rx="${cell * 0.35}" fill="#144528"/>
+          <!-- Segmented sugarcane stalks wrapping finder edges -->
+          <path d="M${ox - cell * 0.15} ${oy + w7 * 0.9} L${ox - cell * 0.15} ${oy + cell * 0.5}" stroke="#4d7c0f" stroke-width="${sw}" stroke-linecap="round"/>
+          <path d="M${ox + cell * 0.4} ${oy - cell * 0.15} L${ox + w7 * 0.9} ${oy - cell * 0.15}" stroke="#65a30d" stroke-width="${sw}" stroke-linecap="round"/>
+          <path d="M${ox + w7 + cell * 0.15} ${oy + cell * 0.4} L${ox + w7 + cell * 0.15} ${oy + w7 * 0.92}" stroke="#4d7c0f" stroke-width="${sw}" stroke-linecap="round"/>
+          <!-- Sugarcane node joints & arching leaves -->
+          <line x1="${ox - cell * 0.35}" y1="${oy + w7 * 0.5}" x2="${ox + cell * 0.05}" y2="${oy + w7 * 0.5}" stroke="#bef264" stroke-width="${cell * 0.14}" stroke-linecap="round"/>
+          <line x1="${ox + w7 * 0.5}" y1="${oy - cell * 0.35}" x2="${ox + w7 * 0.5}" y2="${oy + cell * 0.05}" stroke="#bef264" stroke-width="${cell * 0.14}" stroke-linecap="round"/>
+          <path d="M${ox - cell * 0.15} ${oy + cell * 1.4} Q${ox - cell * 1.1} ${oy + cell * 0.2} ${ox + cell * 0.4} ${oy - cell * 0.8}" fill="none" stroke="#65a30d" stroke-width="${cell * 0.24}" stroke-linecap="round"/>
+          <path d="M${ox + w7 * 0.7} ${oy - cell * 0.15} Q${ox + w7 + cell * 0.6} ${oy - cell * 0.9} ${ox + w7 + cell * 0.9} ${oy + cell * 0.5}" fill="none" stroke="#84cc16" stroke-width="${cell * 0.22}" stroke-linecap="round"/>
         </g>
       `;
     };
 
-    const fTL = finderBlock(margin, margin);
-    const fTR = finderBlock(margin + (count - 7) * cell, margin);
-    const fBL = finderBlock(margin, margin + (count - 7) * cell);
+    const fTL = sugarcaneFinder(margin, margin);
+    const fTR = sugarcaneFinder(margin + (count - 7) * cell, margin);
+    const fBL = sugarcaneFinder(margin, margin + (count - 7) * cell);
 
-    // Symmetrical curved sugarcane stalks & leaves framing the center circular badge
+    // Symmetrical segmented sugarcane stalks & arching leaves framing the center circular badge
     const cx = size / 2;
     const cy = size / 2;
     const badgeR = gridPx * 0.145;
@@ -259,28 +321,27 @@ module.exports = function createFeedbackModule(deps) {
     const svg = `
       <svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 ${size} ${size}">
         <rect width="${size}" height="${size}" fill="#ffffff"/>
-        <rect x="44" y="44" width="${size - 88}" height="${size - 88}" rx="48" fill="#fcfbf7" stroke="#dcfce7" stroke-width="6"/>
-        <!-- Subtle plowed field rows in outer quiet frame -->
-        <g opacity="0.22" stroke="#166534" stroke-width="3" stroke-linecap="round">
-          <line x1="80" y1="74" x2="${size - 80}" y2="74" stroke-dasharray="14 14"/>
-          <line x1="80" y1="${size - 74}" x2="${size - 80}" y2="${size - 74}" stroke-dasharray="14 14"/>
-        </g>
-        <!-- Slender corner sugarcane stalks -->
-        <g stroke="#16a34a" stroke-width="6" fill="none" stroke-linecap="round" opacity="0.7">
-          <path d="M 68 ${size * 0.35} C 56 ${size * 0.45}, 56 ${size * 0.55}, 68 ${size * 0.65}"/>
-          <path d="M ${size - 68} ${size * 0.35} C ${size - 56} ${size * 0.45}, ${size - 56} ${size * 0.55}, ${size - 68} ${size * 0.65}"/>
-        </g>
+        <rect x="44" y="44" width="${size - 88}" height="${size - 88}" rx="36" fill="#f8f6ef"/>
         ${fTL}
         ${fTR}
         ${fBL}
         ${moduleShapes.join('\n')}
-        <!-- Symmetrical sugarcane stalks & leaves around center badge -->
+        ${overlayDetails.join('\n')}
+        <!-- Center circular badge framed by symmetrical green sugarcane stalks & leaves -->
         <g>
-          <path d="M ${cx - badgeR - 14} ${cy + badgeR * 0.85} Q ${cx - badgeR - 34} ${cy} ${cx - badgeR - 6} ${cy - badgeR * 0.92}" fill="none" stroke="#15803d" stroke-width="10" stroke-linecap="round"/>
-          <path d="M ${cx + badgeR + 14} ${cy + badgeR * 0.85} Q ${cx + badgeR + 34} ${cy} ${cx + badgeR + 6} ${cy - badgeR * 0.92}" fill="none" stroke="#15803d" stroke-width="10" stroke-linecap="round"/>
-          <path d="M ${cx - badgeR - 16} ${cy - badgeR * 0.25} Q ${cx - badgeR - 48} ${cy - badgeR * 0.65} ${cx - badgeR - 18} ${cy - badgeR * 0.95}" fill="none" stroke="#84cc16" stroke-width="6" stroke-linecap="round"/>
-          <path d="M ${cx + badgeR + 16} ${cy - badgeR * 0.25} Q ${cx + badgeR + 48} ${cy - badgeR * 0.65} ${cx + badgeR + 18} ${cy - badgeR * 0.95}" fill="none" stroke="#84cc16" stroke-width="6" stroke-linecap="round"/>
-          <circle cx="${cx}" cy="${cy}" r="${badgeR}" fill="#ffffff" stroke="#15803d" stroke-width="6"/>
+          <circle cx="${cx}" cy="${cy}" r="${badgeR + 18}" fill="#f8f6ef"/>
+          <!-- Left & Right Segmented Sugarcane Stalks -->
+          <path d="M ${cx - badgeR - 6} ${cy + badgeR * 0.95} Q ${cx - badgeR - 36} ${cy} ${cx - badgeR - 4} ${cy - badgeR * 0.95}" fill="none" stroke="#2e7d32" stroke-width="12" stroke-linecap="round"/>
+          <path d="M ${cx + badgeR + 6} ${cy + badgeR * 0.95} Q ${cx + badgeR + 36} ${cy} ${cx + badgeR + 4} ${cy - badgeR * 0.95}" fill="none" stroke="#2e7d32" stroke-width="12" stroke-linecap="round"/>
+          <!-- Cane node rings on left & right stalks -->
+          <line x1="${cx - badgeR - 30}" y1="${cy}" x2="${cx - badgeR - 14}" y2="${cy}" stroke="#bef264" stroke-width="4" stroke-linecap="round"/>
+          <line x1="${cx + badgeR + 14}" y1="${cy}" x2="${cx + badgeR + 30}" y2="${cy}" stroke="#bef264" stroke-width="4" stroke-linecap="round"/>
+          <!-- Arching sugarcane leaves -->
+          <path d="M ${cx - badgeR - 20} ${cy - badgeR * 0.35} Q ${cx - badgeR - 56} ${cy - badgeR * 0.75} ${cx - badgeR - 16} ${cy - badgeR * 1.1}" fill="none" stroke="#65a30d" stroke-width="7" stroke-linecap="round"/>
+          <path d="M ${cx + badgeR + 20} ${cy - badgeR * 0.35} Q ${cx + badgeR + 56} ${cy - badgeR * 0.75} ${cx + badgeR + 16} ${cy - badgeR * 1.1}" fill="none" stroke="#65a30d" stroke-width="7" stroke-linecap="round"/>
+          <path d="M ${cx - badgeR - 18} ${cy + badgeR * 0.35} Q ${cx - badgeR - 52} ${cy + badgeR * 0.05} ${cx - badgeR - 26} ${cy - badgeR * 0.25}" fill="none" stroke="#84cc16" stroke-width="6" stroke-linecap="round"/>
+          <path d="M ${cx + badgeR + 18} ${cy + badgeR * 0.35} Q ${cx + badgeR + 52} ${cy + badgeR * 0.05} ${cx + badgeR + 26} ${cy - badgeR * 0.25}" fill="none" stroke="#84cc16" stroke-width="6" stroke-linecap="round"/>
+          <circle cx="${cx}" cy="${cy}" r="${badgeR}" fill="#ffffff" stroke="#15803d" stroke-width="5"/>
         </g>
       </svg>
     `;
@@ -291,7 +352,7 @@ module.exports = function createFeedbackModule(deps) {
 
     if (logoPath && fs.existsSync(logoPath)) {
       try {
-        const logoSize = Math.round(badgeR * 1.45);
+        const logoSize = Math.round(badgeR * 1.48);
         const logoBuf = await sharp(logoPath)
           .resize(logoSize, logoSize, { fit: 'contain', background: { r: 255, g: 255, b: 255, alpha: 0 } })
           .png()
