@@ -19,7 +19,6 @@ import { ToolsPage } from '../pages/tools/ToolsPage';
 import { VehicleUserPage } from '../pages/vehicles/VehicleUserPage';
 import { VehicleGmaPage } from '../pages/vehicles/VehicleGmaPage';
 import { VehicleViPage } from '../pages/vehicles/VehicleViPage';
-import { PublicFeedbackPage } from '../pages/feedback/PublicFeedbackPage';
 import { FeedbackAdminPage } from '../pages/feedback/FeedbackAdminPage';
 import { ExtensionPage } from '../pages/ext/ExtensionPage';
 import { ForbiddenPage } from '../pages/errors/ForbiddenPage';
@@ -49,9 +48,8 @@ export function AppRoutes() {
         <Route path="/login" element={<LoginPage />} />
       </Route>
 
-      {/* Public Utility & Public QR Feedback Form (No Login Required) */}
+      {/* Public Utility */}
       <Route path="/ext" element={<ExtensionPage />} />
-      <Route path="/form" element={<PublicFeedbackPage />} />
 
       {/* Protected Workspace (Requires valid login & verified MFA) */}
       <Route element={<RequireAuth />}>
