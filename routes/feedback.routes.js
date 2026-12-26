@@ -226,11 +226,14 @@ module.exports = function createFeedbackModule(deps) {
         const hasLeft = isDark(r, c - 1);
         const hasUp = isDark(r - 1, c);
 
-        const pad = cell * 0.04;
-        const w = cell - pad * 2;
-        const h = cell - pad * 2;
-        const bx = x + pad;
-        const by = y + pad;
+        const hash = (r * 31 + c * 17) % 29;
+        const sizeJitter = ((r * 13 + c * 7) % 5) * 0.025; // subtle irregular cane block sizing
+        const padX = cell * (0.04 + sizeJitter * 0.5);
+        const padY = cell * (0.04 + ((r * 7 + c * 11) % 4) * 0.02);
+        const w = cell - padX * 2;
+        const h = cell - padY * 2;
+        const bx = x + padX;
+        const by = y + padY;
 
         // Crisp segmented purple-maroon sugarcane cane block
         caneBlocks.push(
@@ -250,16 +253,20 @@ module.exports = function createFeedbackModule(deps) {
           );
         }
 
-        // Occasional fresh emerald green cane leaves sprouting cleanly from module edges
-        const hash = (r * 31 + c * 17) % 29;
+        // Irregular fresh emerald green cane leaves sprouting from module edges
+        const leafScale = 0.85 + ((r * 19 + c * 23) % 7) * 0.14;
         if (hash === 5 && !hasUp && !hasRight) {
           leafAccents.push(
-            `<path d="M${(x + cell * 0.7).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Q${(x + cell * 1.15).toFixed(1)} ${(y - cell * 0.35).toFixed(1)} ${(x + cell * 1.45).toFixed(1)} ${(y - cell * 0.55).toFixed(1)} Q${(x + cell * 0.95).toFixed(1)} ${(y - cell * 0.05).toFixed(1)} ${(x + cell * 0.7).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="1.2"/>` +
-            `<path d="M${(x + cell * 0.55).toFixed(1)} ${(y + cell * 0.18).toFixed(1)} Q${(x + cell * 0.55).toFixed(1)} ${(y - cell * 0.4).toFixed(1)} ${(x + cell * 0.85).toFixed(1)} ${(y - cell * 0.75).toFixed(1)} Q${(x + cell * 0.4).toFixed(1)} ${(y - cell * 0.25).toFixed(1)} ${(x + cell * 0.55).toFixed(1)} ${(y + cell * 0.18).toFixed(1)} Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="1.2"/>`
+            `<path d="M${(x + cell * 0.7).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Q${(x + cell * (1.1 * leafScale)).toFixed(1)} ${(y - cell * (0.35 * leafScale)).toFixed(1)} ${(x + cell * (1.5 * leafScale)).toFixed(1)} ${(y - cell * (0.55 * leafScale)).toFixed(1)} Q${(x + cell * 0.95).toFixed(1)} ${(y - cell * 0.05).toFixed(1)} ${(x + cell * 0.7).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="1.2"/>` +
+            `<path d="M${(x + cell * 0.55).toFixed(1)} ${(y + cell * 0.18).toFixed(1)} Q${(x + cell * 0.5).toFixed(1)} ${(y - cell * (0.45 * leafScale)).toFixed(1)} ${(x + cell * (0.85 * leafScale)).toFixed(1)} ${(y - cell * (0.8 * leafScale)).toFixed(1)} Q${(x + cell * 0.4).toFixed(1)} ${(y - cell * 0.25).toFixed(1)} ${(x + cell * 0.55).toFixed(1)} ${(y + cell * 0.18).toFixed(1)} Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="1.2"/>`
           );
         } else if (hash === 17 && !hasUp && !hasLeft) {
           leafAccents.push(
-            `<path d="M${(x + cell * 0.25).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Q${(x - cell * 0.25).toFixed(1)} ${(y - cell * 0.35).toFixed(1)} ${(x - cell * 0.5).toFixed(1)} ${(y - cell * 0.5).toFixed(1)} Q${(x - cell * 0.05).toFixed(1)} ${(y - cell * 0.05).toFixed(1)} ${(x + cell * 0.25).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Z" fill="#65a30d" stroke="#1e3a1e" stroke-width="1.2"/>`
+            `<path d="M${(x + cell * 0.25).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Q${(x - cell * (0.3 * leafScale)).toFixed(1)} ${(y - cell * (0.38 * leafScale)).toFixed(1)} ${(x - cell * (0.65 * leafScale)).toFixed(1)} ${(y - cell * (0.52 * leafScale)).toFixed(1)} Q${(x - cell * 0.05).toFixed(1)} ${(y - cell * 0.05).toFixed(1)} ${(x + cell * 0.25).toFixed(1)} ${(y + cell * 0.2).toFixed(1)} Z" fill="#4d7c0f" stroke="#1e3a1e" stroke-width="1.2"/>`
+          );
+        } else if (hash === 11 && !hasDown && !hasRight) {
+          leafAccents.push(
+            `<path d="M${(x + cell * 0.72).toFixed(1)} ${(y + cell * 0.78).toFixed(1)} Q${(x + cell * (1.25 * leafScale)).toFixed(1)} ${(y + cell * (1.15 * leafScale)).toFixed(1)} ${(x + cell * (1.4 * leafScale)).toFixed(1)} ${(y + cell * (1.45 * leafScale)).toFixed(1)} Q${(x + cell * 0.9).toFixed(1)} ${(y + cell * 0.95).toFixed(1)} ${(x + cell * 0.72).toFixed(1)} ${(y + cell * 0.78).toFixed(1)} Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="1.2"/>`
           );
         }
       }
@@ -301,28 +308,77 @@ module.exports = function createFeedbackModule(deps) {
     const fTR = purpleFinder(margin + (count - 7) * cell, margin);
     const fBL = purpleFinder(margin, margin + (count - 7) * cell);
 
-    // Ornamental Border: Upright & horizontal segmented purple sugarcane stalks + leafy tops + sliced cane rounds at bottom corners
+    // Ornamental Border: Irregular-height & irregular-thickness segmented purple sugarcane stalks + varied sprouting leaves
     const borderStalks = [];
-    const segLen = 72;
+    const segLengths = [54, 78, 62, 88, 50, 74, 82, 58, 90, 66];
+    const thicknesses = [14, 19, 16, 21, 15, 18, 20, 16];
     const bPad = 48;
-    // Top & Bottom horizontal stalks
-    for (let x = bPad + 30; x < size - bPad - 50; x += segLen) {
-      borderStalks.push(
-        `<rect x="${x}" y="${bPad - 9}" width="${segLen - 6}" height="18" rx="6" fill="#632645" stroke="#2d0f1e" stroke-width="2"/>` +
-        `<rect x="${x + segLen - 9}" y="${bPad - 10}" width="8" height="20" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>` +
-        `<rect x="${x}" y="${size - bPad - 9}" width="${segLen - 6}" height="18" rx="6" fill="#632645" stroke="#2d0f1e" stroke-width="2"/>` +
-        `<rect x="${x + segLen - 9}" y="${size - bPad - 10}" width="8" height="20" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>`
-      );
+
+    const drawIrregularBorderLeaf = (lx, ly, angle, scale, color) =>
+      `<g transform="translate(${lx}, ${ly}) rotate(${angle}) scale(${scale})">` +
+      `<path d="M0 0 Q-12 -32 -4 -58 Q10 -26 0 0 Z" fill="${color}" stroke="#1e3a1e" stroke-width="1.6"/>` +
+      `<path d="M0 0 Q14 -24 28 -44 Q12 -14 0 0 Z" fill="#84cc16" stroke="#1e3a1e" stroke-width="1.5"/>` +
+      `</g>`;
+
+    // Top & Bottom horizontal irregular stalks
+    let xPos = bPad + 30;
+    let idx = 0;
+    while (xPos < size - bPad - 55) {
+      const segW = segLengths[idx % segLengths.length];
+      const thTop = thicknesses[idx % thicknesses.length];
+      const thBot = thicknesses[(idx + 3) % thicknesses.length];
+      const yOffTop = ((idx % 3) - 1) * 2.5;
+      const yOffBot = (((idx + 1) % 3) - 1) * 2.5;
+      const actualW = Math.min(segW - 5, size - bPad - 45 - xPos);
+      if (actualW > 18) {
+        borderStalks.push(
+          `<rect x="${xPos}" y="${bPad - thTop / 2 + yOffTop}" width="${actualW}" height="${thTop}" rx="6" fill="#632645" stroke="#2d0f1e" stroke-width="2"/>` +
+          `<rect x="${xPos + actualW - 3}" y="${bPad - thTop / 2 - 1 + yOffTop}" width="7" height="${thTop + 2}" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>` +
+          `<rect x="${xPos}" y="${size - bPad - thBot / 2 + yOffBot}" width="${actualW}" height="${thBot}" rx="6" fill="#5d2341" stroke="#2d0f1e" stroke-width="2"/>` +
+          `<rect x="${xPos + actualW - 3}" y="${size - bPad - thBot / 2 - 1 + yOffBot}" width="7" height="${thBot + 2}" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>`
+        );
+        if (idx % 2 === 0) {
+          borderStalks.push(drawIrregularBorderLeaf(xPos + actualW, bPad + yOffTop, (idx % 2 === 0 ? -25 : 25), 0.75 + (idx % 3) * 0.2, '#65a30d'));
+          borderStalks.push(drawIrregularBorderLeaf(xPos + actualW, size - bPad + yOffBot, (idx % 2 === 0 ? 155 : -155), 0.7 + (idx % 3) * 0.22, '#4d7c0f'));
+        }
+      }
+      xPos += segW;
+      idx++;
     }
-    // Left & Right vertical stalks
-    for (let y = bPad + 30; y < size - bPad - 50; y += segLen) {
-      borderStalks.push(
-        `<rect x="${bPad - 9}" y="${y}" width="18" height="${segLen - 6}" rx="6" fill="#632645" stroke="#2d0f1e" stroke-width="2"/>` +
-        `<rect x="${bPad - 10}" y="${y + segLen - 9}" width="20" height="8" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>` +
-        `<rect x="${size - bPad - 9}" y="${y}" width="18" height="${segLen - 6}" rx="6" fill="#632645" stroke="#2d0f1e" stroke-width="2"/>` +
-        `<rect x="${size - bPad - 10}" y="${y + segLen - 9}" width="20" height="8" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>`
-      );
+
+    // Left & Right vertical irregular stalks (varying heights & node joints)
+    let yPos = bPad + 30;
+    idx = 0;
+    while (yPos < size - bPad - 55) {
+      const segH = segLengths[(idx + 2) % segLengths.length];
+      const thL = thicknesses[(idx + 1) % thicknesses.length];
+      const thR = thicknesses[(idx + 4) % thicknesses.length];
+      const xOffL = ((idx % 3) - 1) * 3;
+      const xOffR = (((idx + 2) % 3) - 1) * 3;
+      const actualH = Math.min(segH - 5, size - bPad - 45 - yPos);
+      if (actualH > 18) {
+        borderStalks.push(
+          `<rect x="${bPad - thL / 2 + xOffL}" y="${yPos}" width="${thL}" height="${actualH}" rx="6" fill="#632645" stroke="#2d0f1e" stroke-width="2"/>` +
+          `<rect x="${bPad - thL / 2 - 1 + xOffL}" y="${yPos + actualH - 3}" width="${thL + 2}" height="7" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>` +
+          `<rect x="${size - bPad - thR / 2 + xOffR}" y="${yPos}" width="${thR}" height="${actualH}" rx="6" fill="#5d2341" stroke="#2d0f1e" stroke-width="2"/>` +
+          `<rect x="${size - bPad - thR / 2 - 1 + xOffR}" y="${yPos + actualH - 3}" width="${thR + 2}" height="7" rx="2" fill="#d8b98a" stroke="#2d0f1e" stroke-width="1.5"/>`
+        );
+        if (idx % 2 === 1) {
+          borderStalks.push(drawIrregularBorderLeaf(bPad + xOffL, yPos + actualH, -55 - (idx % 3) * 12, 0.8 + (idx % 3) * 0.25, '#65a30d'));
+          borderStalks.push(drawIrregularBorderLeaf(size - bPad + xOffR, yPos + actualH, 55 + (idx % 3) * 12, 0.8 + (idx % 3) * 0.25, '#4d7c0f'));
+        }
+      }
+      yPos += segH;
+      idx++;
     }
+
+    // Secondary shorter irregular-height sugarcane stalks along left & right edges
+    borderStalks.push(
+      `<rect x="20" y="${size * 0.56}" width="13" height="${size * 0.36}" rx="5" fill="#783357" stroke="#2d0f1e" stroke-width="2"/>` +
+      `<rect x="${size - 33}" y="${size * 0.42}" width="14" height="${size * 0.5}" rx="5" fill="#783357" stroke="#2d0f1e" stroke-width="2"/>` +
+      drawIrregularBorderLeaf(26, size * 0.56, -20, 1.1, '#84cc16') +
+      drawIrregularBorderLeaf(size - 26, size * 0.42, 22, 1.15, '#65a30d')
+    );
 
     // Lush leafy tops at top-left and top-right corners + sliced cane rounds at bottom corners
     const cornerFoliage = `
