@@ -826,15 +826,19 @@ function requireReauth(req, res, next) {
   next();
 }
 
-// Safe Cookie Helper
+// Safe Cookie Helper (supports COOKIE_DOMAIN=.rbpssk.in for shared login across subdomains like admin.rbpssk.in)
 function setSessionCookie(res, sessionId) {
-  res.cookie(SESSION_COOKIE_NAME, sessionId, {
+  const cookieOpts = {
     httpOnly: true,
     secure: COOKIE_SECURE,
-    sameSite: 'strict',
+    sameSite: process.env.COOKIE_DOMAIN ? 'lax' : 'strict',
     path: '/',
     maxAge: SESSION_ABSOLUTE_TIMEOUT_MS
-  });
+  };
+  if (process.env.COOKIE_DOMAIN) {
+    cookieOpts.domain = process.env.COOKIE_DOMAIN;
+  }
+  res.cookie(SESSION_COOKIE_NAME, sessionId, cookieOpts);
 }
 
 // Helper: Sanitize User for API responses

@@ -38,6 +38,17 @@ export default defineConfig({
   },
   build: {
     outDir: 'dist',
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          'react-vendor': ['react', 'react-dom', 'react-router-dom'],
+          'charts': ['chart.js'],
+          'excel': ['xlsx'],
+          'qr': ['qrcode'],
+          'icons': ['lucide-react']
+        }
+      }
+    }
   }
 });
