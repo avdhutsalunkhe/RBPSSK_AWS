@@ -141,6 +141,18 @@ module.exports = function createVehicleRoutes(deps) {
     };
   }
 
+  function hasSecurityRole(user) {
+    if (!user) return false;
+    if (user.role === 'superadmin' || user.username === '2668' || user.role === 'admin') return true;
+    return Array.isArray(user.gatepassRoles) && user.gatepassRoles.includes('security');
+  }
+
+  function requireSecurityOrVi(req, res, next) {
+    const roles = getUserVehicleRoles(req.user);
+    if (roles.includes('vi') || hasSecurityRole(req.user)) return next();
+    return res.status(403).json({ error: 'Security Officer or Vehicle In-Charge access required.' });
+  }
+
   function toIdStr(val) {
     return val ? String(val) : '';
   }
@@ -449,11 +461,31 @@ module.exports = function createVehicleRoutes(deps) {
     res.json({ success: true, status: nextStatus });
   });
 
-  router.patch('/requests/:id/start-trip', requireVehicleRole('vi'), photoUpload.single('startMeterPhoto'), async (req, res) => {
+  // ==========================================
+  // SECURITY GATE: VEHICLE METER READING QUEUE
+  // ==========================================
+  router.get('/requests/security-queue', requireSecurityOrVi, async (req, res) => {
+    await migrateLegacyVehiclesIfNeeded();
+    const mongoDb = await getMongo();
+    const statuses = ['APPROVED', 'IN_PROGRESS', 'COMPLETED'];
+    let list = [];
+    if (mongoDb) {
+      list = await mongoDb.collection('vehicle_requests')
+        .find({ status: { $in: statuses } })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .toArray();
+    } else {
+      const all = await readJsonFile(REQUESTS_FILE, []);
+      list = all.filter((r) => statuses.includes(r.status));
+    }
+    res.json({ requests: list.map((r) => ({ ...r, _id: toIdStr(r._id) })) });
+  });
+
+  router.patch('/requests/:id/start-trip', requireSecurityOrVi, photoUpload.single('startMeterPhoto'), async (req, res) => {
     const { vehicleId, driverId, startMeterReading, outTime } = req.body || {};
     const meterNum = Number(startMeterReading);
-    if (!vehicleId || !driverId || Number.isNaN(meterNum) || meterNum < 0) {
-      return res.status(400).json({ error: 'Vehicle, Driver, and valid Start Meter Reading are required.' });
+    if (startMeterReading === undefined || startMeterReading === '' || Number.isNaN(meterNum) || meterNum < 0) {
+      return res.status(400).json({ error: 'Valid Start Meter Reading is required.' });
     }
 
     const mongoDb = await getMongo();
@@ -462,11 +494,18 @@ module.exports = function createVehicleRoutes(deps) {
     let driverDoc = null;
 
     if (mongoDb) {
-      vehicleDoc = await mongoDb.collection('vehicle_masters').findOne(idQuery(vehicleId));
-      driverDoc = await mongoDb.collection('driver_masters').findOne(idQuery(driverId));
       const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
       if (!existing) return res.status(404).json({ error: 'Request not found' });
-      if (existing.status !== 'APPROVED') return res.status(400).json({ error: 'Trip must be APPROVED before dispatch.' });
+      if (existing.status !== 'APPROVED') return res.status(400).json({ error: 'Trip must be APPROVED before starting journey.' });
+
+      const resolvedVehicleId = vehicleId || existing.dispatch?.vehicleId;
+      const resolvedDriverId = driverId || existing.dispatch?.driverId;
+      if (!resolvedVehicleId || !resolvedDriverId) {
+        return res.status(400).json({ error: 'Vehicle and Driver must be assigned before starting journey.' });
+      }
+
+      vehicleDoc = await mongoDb.collection('vehicle_masters').findOne(idQuery(resolvedVehicleId));
+      driverDoc = await mongoDb.collection('driver_masters').findOne(idQuery(resolvedDriverId));
       if (!vehicleDoc || !driverDoc) return res.status(404).json({ error: 'Selected vehicle or driver not found.' });
 
       const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
@@ -484,12 +523,13 @@ module.exports = function createVehicleRoutes(deps) {
           'dispatch.outTime': outTime || now.toISOString(),
           'dispatch.startMeterReading': meterNum,
           'dispatch.startMeterPhoto': photoUrl,
+          'dispatch.startMeterLoggedBy': req.user.displayName || req.user.username,
           updatedAt: now
         }
       });
 
-      await mongoDb.collection('vehicle_masters').updateOne(idQuery(vehicleId), { $set: { status: 'ON_TRIP', updatedAt: now } });
-      await mongoDb.collection('driver_masters').updateOne(idQuery(driverId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+      await mongoDb.collection('vehicle_masters').updateOne(idQuery(resolvedVehicleId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+      await mongoDb.collection('driver_masters').updateOne(idQuery(resolvedDriverId), { $set: { status: 'ON_TRIP', updatedAt: now } });
     }
 
     await logSecurityEvent({
@@ -505,10 +545,10 @@ module.exports = function createVehicleRoutes(deps) {
     res.json({ success: true, status: 'IN_PROGRESS' });
   });
 
-  router.patch('/requests/:id/end-trip', requireVehicleRole('vi'), photoUpload.single('endMeterPhoto'), async (req, res) => {
+  router.patch('/requests/:id/end-trip', requireSecurityOrVi, photoUpload.single('endMeterPhoto'), async (req, res) => {
     const { endMeterReading, inTime } = req.body || {};
     const endMeter = Number(endMeterReading);
-    if (Number.isNaN(endMeter) || endMeter < 0) {
+    if (endMeterReading === undefined || endMeterReading === '' || Number.isNaN(endMeter) || endMeter < 0) {
       return res.status(400).json({ error: 'Valid End Meter Reading is required.' });
     }
 
@@ -534,6 +574,7 @@ module.exports = function createVehicleRoutes(deps) {
           'dispatch.inTime': inTime || now.toISOString(),
           'dispatch.endMeterReading': endMeter,
           'dispatch.endMeterPhoto': photoUrl,
+          'dispatch.endMeterLoggedBy': req.user.displayName || req.user.username,
           'dispatch.totalDistanceKm': totalDistanceKm,
           updatedAt: now
         }

@@ -86,7 +86,15 @@ module.exports = function createGatepassRoutes(deps) {
   // Meta: Departments, Staff/HODs from portal_users, recent ComingFrom
   router.get('/meta', async (req, res) => {
     const users = await readJsonFile(USERS_FILE, []);
-    const deptSet = new Set(['Administration', 'Accounts', 'Cane', 'Engineering', 'HR', 'IT', 'Purchase', 'Security', 'Store']);
+    const mongoDb = await getMongo();
+    const deptDocs = mongoDb
+      ? await mongoDb.collection('gatepass_departments').find({ isActive: { $ne: false } }).sort({ name: 1 }).toArray()
+      : [];
+    const deptSet = new Set(
+      deptDocs.length > 0
+        ? deptDocs.map((d) => d.name).filter(Boolean)
+        : ['Administration', 'Accounts', 'Cane', 'Engineering', 'HR', 'IT', 'Purchase', 'Security', 'Store']
+    );
     const hods = [];
     for (const u of users) {
       if (u.isActive === false) continue;
@@ -137,6 +145,9 @@ module.exports = function createGatepassRoutes(deps) {
       targetHodName = '',
       helmetIssued = false,
       helmetNumber = '',
+      extraPersons = 0,
+      hasVehicle = false,
+      vehicleNumber = '',
       comingFrom = '',
       visitReason = ''
     } = req.body || {};
@@ -150,11 +161,14 @@ module.exports = function createGatepassRoutes(deps) {
       return res.status(400).json({ error: 'Valid 10-digit Indian mobile number is required.' });
     }
 
+    const existingPasses = await getAllPasses();
+    const nextNum = existingPasses.reduce((max, p) => Math.max(max, Number(p.passNumber || 0)), 0) + 1;
     const passToken = `GP-${new Date().getFullYear()}-${crypto.randomBytes(3).toString('hex').toUpperCase()}`;
     const qrDataUrl = await qrcode.toDataURL(passToken, { width: 300, margin: 1 });
     const now = new Date();
 
     const doc = {
+      passNumber: nextNum,
       passToken,
       qrDataUrl,
       visitorName: String(visitorName).trim(),
@@ -164,9 +178,12 @@ module.exports = function createGatepassRoutes(deps) {
       targetDepartment: String(targetDepartment || 'General').trim(),
       targetHodId: String(targetHodId || ''),
       targetHodName: String(targetHodName || ''),
+      extraPersons: Math.max(0, Number(extraPersons) || 0),
+      hasVehicle: Boolean(hasVehicle) || Boolean(String(vehicleNumber || '').trim()),
+      vehicleNumber: String(vehicleNumber || '').trim().toUpperCase() || null,
       helmetIssued: Boolean(helmetIssued),
       helmetReturned: false,
-      helmetNumber: helmetIssued ? String(helmetNumber || '').trim() : null,
+      helmetNumber: helmetIssued ? String(helmetNumber || '').trim() || null : null,
       comingFrom: String(comingFrom || '').trim() || null,
       visitReason: String(visitReason || '').trim() || null,
       status: 'IN',
@@ -300,18 +317,39 @@ module.exports = function createGatepassRoutes(deps) {
   // MODULE 3: GATEPASS REPORTS & PDF EXPORT
   // ==========================================
   router.get('/reports', requireGatepassRole('reports'), async (req, res) => {
-    const { startDate, endDate, department, status } = req.query;
+    const { startDate, endDate, department, status, filter, search } = req.query;
     let list = await getAllPasses();
 
     if (startDate) list = list.filter((p) => new Date(p.inTime).toISOString().slice(0, 10) >= startDate);
     if (endDate) list = list.filter((p) => new Date(p.inTime).toISOString().slice(0, 10) <= endDate);
     if (department && department !== 'all') list = list.filter((p) => p.targetDepartment === department);
     if (status && status !== 'all') list = list.filter((p) => p.status === status);
+    if (filter === 'helmet_yes') list = list.filter((p) => Boolean(p.helmetIssued));
+    if (filter === 'helmet_no') list = list.filter((p) => !p.helmetIssued);
+    if (filter === 'vehicle_yes') list = list.filter((p) => Boolean(p.hasVehicle || p.vehicleNumber));
+    if (search && String(search).trim()) {
+      const q = String(search).trim().toLowerCase();
+      list = list.filter((p) =>
+        String(p.visitorName || '').toLowerCase().includes(q) ||
+        String(p.visitorPhone || '').includes(q) ||
+        String(p.visitReason || '').toLowerCase().includes(q) ||
+        String(p.comingFrom || '').toLowerCase().includes(q) ||
+        String(p.passToken || '').toLowerCase().includes(q)
+      );
+    }
 
-    const deptCounts = new Map();
+    const deptMap = new Map();
     for (const p of list) {
       const d = p.targetDepartment || 'General';
-      deptCounts.set(d, (deptCounts.get(d) || 0) + 1);
+      if (!deptMap.has(d)) {
+        deptMap.set(d, { departmentName: d, total: 0, inside: 0, checkedOut: 0, visited: 0, pending: 0 });
+      }
+      const row = deptMap.get(d);
+      row.total += 1;
+      if (p.status === 'IN') row.inside += 1;
+      else row.checkedOut += 1;
+      if (p.departmentVisitStatus === 'VISITED') row.visited += 1;
+      else row.pending += 1;
     }
 
     res.json({
@@ -319,7 +357,7 @@ module.exports = function createGatepassRoutes(deps) {
       insideCount: list.filter((p) => p.status === 'IN').length,
       outCount: list.filter((p) => p.status === 'OUT').length,
       visitedCount: list.filter((p) => p.departmentVisitStatus === 'VISITED').length,
-      departmentBreakdown: Array.from(deptCounts.entries()).map(([departmentName, count]) => ({ departmentName, count })),
+      departmentBreakdown: Array.from(deptMap.values()).sort((a, b) => b.total - a.total),
       passes: list.map((p) => ({ ...p, _id: toIdStr(p._id) }))
     });
   });
