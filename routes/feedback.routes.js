@@ -32,6 +32,12 @@ module.exports = function createFeedbackModule(deps) {
   const LOGO_DIR = path.join(FEEDBACK_DIR, 'logos');
   const FONT_PATH = path.join(__dirname, '..', 'assets', 'fonts', 'NotoSansDevanagari.ttf');
   const DEFAULT_LOGO_PATH = path.join(__dirname, '..', 'assets', 'images', 'default-rbpssk-logo.png');
+  let cachedDefaultLogoDataUrl = null;
+  if (fs.existsSync(DEFAULT_LOGO_PATH)) {
+    try {
+      cachedDefaultLogoDataUrl = `data:image/png;base64,${fs.readFileSync(DEFAULT_LOGO_PATH).toString('base64')}`;
+    } catch {}
+  }
 
   function getEffectiveLogoPath(settingsDoc) {
     if (settingsDoc?.logoPath && fs.existsSync(settingsDoc.logoPath)) {
@@ -642,7 +648,9 @@ module.exports = function createFeedbackModule(deps) {
     const settings = await getSettings();
     const effectiveLogo = getEffectiveLogoPath(settings);
     let logoDataUrl = settings.logoBase64 || null;
-    if (!logoDataUrl && effectiveLogo && fs.existsSync(effectiveLogo)) {
+    if (!logoDataUrl && effectiveLogo === DEFAULT_LOGO_PATH && cachedDefaultLogoDataUrl) {
+      logoDataUrl = cachedDefaultLogoDataUrl;
+    } else if (!logoDataUrl && effectiveLogo && fs.existsSync(effectiveLogo)) {
       try {
         const buf = await fs.promises.readFile(effectiveLogo);
         logoDataUrl = `data:image/png;base64,${buf.toString('base64')}`;
