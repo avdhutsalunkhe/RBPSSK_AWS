@@ -39,6 +39,13 @@ module.exports = function createFeedbackModule(deps) {
     } catch {}
   }
 
+  // Fast 60-second in-memory cache for public form metadata (eliminates MongoDB latency & 504s)
+  const publicFormCache = new Map();
+  function clearPublicFormCache(hexToken) {
+    if (hexToken) publicFormCache.delete(String(hexToken).toLowerCase());
+    else publicFormCache.clear();
+  }
+
   function getEffectiveLogoPath(settingsDoc) {
     if (settingsDoc?.logoPath && fs.existsSync(settingsDoc.logoPath)) {
       return settingsDoc.logoPath;
@@ -638,6 +645,13 @@ module.exports = function createFeedbackModule(deps) {
     if (!/^[a-f0-9]{8,64}$/.test(hexToken)) {
       return res.status(404).json({ error: 'Invalid feedback form link.', errorMr: 'अवैध अभिप्राय फॉर्म लिंक.' });
     }
+
+    const cached = publicFormCache.get(hexToken);
+    if (cached && cached.expiresAt > Date.now()) {
+      res.setHeader('Cache-Control', 'public, max-age=60');
+      return res.json(cached.payload);
+    }
+
     const form = await findFormByToken(hexToken);
     if (!form) {
       return res.status(404).json({ error: 'Feedback form not found.', errorMr: 'अभिप्राय फॉर्म आढळला नाही.' });
@@ -656,7 +670,7 @@ module.exports = function createFeedbackModule(deps) {
         logoDataUrl = `data:image/png;base64,${buf.toString('base64')}`;
       } catch {}
     }
-    res.json({
+    const payload = {
       title: form.title,
       hexToken: form.hexToken,
       organizationName: settings.organizationName || '',
@@ -664,7 +678,10 @@ module.exports = function createFeedbackModule(deps) {
       logoUrl: (effectiveLogo || logoDataUrl) ? '/api/public/feedback/logo/image' : null,
       logoDataUrl,
       defaultLanguage: settings.defaultLanguage || 'mr'
-    });
+    };
+    publicFormCache.set(hexToken, { payload, expiresAt: Date.now() + 60 * 1000 });
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    res.json(payload);
   });
 
   publicRouter.post('/:hexToken/submit', publicSubmitLimiter, async (req, res) => {
@@ -901,6 +918,7 @@ module.exports = function createFeedbackModule(deps) {
       details: { formId: req.params.id, title }
     }).catch(() => {});
 
+    clearPublicFormCache(existing.hexToken);
     res.json({ success: true });
   });
 
@@ -924,6 +942,7 @@ module.exports = function createFeedbackModule(deps) {
         await writeJsonFileAtomic(FORMS_FALLBACK, list);
       }
     }
+    clearPublicFormCache(existing.hexToken);
     res.json({ success: true, status });
   });
 
@@ -1220,21 +1239,29 @@ module.exports = function createFeedbackModule(deps) {
       reportHeader: String(reportHeader ?? '').trim(),
       reportFooter: String(reportFooter ?? '').trim()
     }, req.user.id);
+    clearPublicFormCache();
     res.json({ success: true, settings: updated });
   });
 
   protectedRouter.post('/settings/logo', logoUpload.single('logo'), async (req, res) => {
     if (!req.file) return res.status(400).json({ error: 'Logo image file is required.' });
     const outPath = path.join(LOGO_DIR, 'org-logo.png');
-    const pngBuffer = await sharp(req.file.buffer)
-      .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
-      .png()
-      .toBuffer();
+    const [pngBuffer, smallThumbBuffer] = await Promise.all([
+      sharp(req.file.buffer)
+        .resize(512, 512, { fit: 'inside', withoutEnlargement: true })
+        .png()
+        .toBuffer(),
+      sharp(req.file.buffer)
+        .resize(96, 96, { fit: 'inside', withoutEnlargement: true })
+        .png()
+        .toBuffer()
+    ]);
     await fs.promises.writeFile(outPath, pngBuffer);
 
-    const logoBase64 = `data:image/png;base64,${pngBuffer.toString('base64')}`;
+    const logoBase64 = `data:image/png;base64,${smallThumbBuffer.toString('base64')}`;
     const updated = await saveSettings({ logoPath: outPath, logoBase64 }, req.user.id);
     await regenerateAllActiveQrs(updated);
+    clearPublicFormCache();
 
     await logSecurityEvent({
       eventType: 'FEEDBACK_LOGO_UPDATED',
