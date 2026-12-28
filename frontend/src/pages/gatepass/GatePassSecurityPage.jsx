@@ -38,6 +38,84 @@ function fmtDateTime(val) {
   });
 }
 
+function escapeHtml(s) {
+  return String(s || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function printThermalPass(p) {
+  if (!p) return;
+  const w = window.open('', '_blank', 'width=360,height=640');
+  if (!w) return;
+  const passId = p.passNumber ? `GP-${p.passNumber}` : p.passToken;
+  const assignLabel = p.assignType === 'HOD' && p.targetHodName
+    ? `To (HOD): ${escapeHtml(p.targetHodName)} (${escapeHtml(p.targetDepartment)})`
+    : `To (DEPARTMENT): ${escapeHtml(p.targetDepartment || 'GENERAL')}`;
+  const helmetText = p.helmetIssued
+    ? `HELMET: YES${p.helmetNumber ? ` (${escapeHtml(p.helmetNumber)})` : ''}`
+    : 'HELMET: NO';
+
+  w.document.write(`<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <title>Visitor Gate Pass ${escapeHtml(passId)}</title>
+  <style>
+    @page { margin: 4mm; }
+    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; color: #000; }
+    body { margin: 0; padding: 0; background: #fff; }
+    .slip { width: 72mm; padding: 2mm 1mm; }
+    .center { text-align: center; }
+    .title { font-size: 14px; font-weight: 800; letter-spacing: 0.3px; margin: 0; }
+    .sub { font-size: 10px; font-weight: 700; margin: 2px 0 6px; }
+    hr { border: 0; border-top: 1px solid #000; margin: 6px 0; }
+    .row { display: flex; gap: 8px; align-items: flex-start; }
+    .photo { width: 58px; height: 64px; object-fit: cover; border: 1px solid #ccc; flex-shrink: 0; }
+    .meta { font-size: 10.5px; line-height: 1.4; }
+    .meta b { font-weight: 700; }
+    .dept { font-size: 10.5px; font-weight: 800; margin: 4px 0; }
+    .helmet { border: 1.5px solid #000; text-align: center; font-size: 11px; font-weight: 800; padding: 4px 6px; margin: 6px 0; }
+    .qr { display: block; width: 96px; height: 96px; margin: 6px auto 4px; }
+    .token { font-size: 9px; font-weight: 700; text-align: center; word-break: break-all; margin-bottom: 10px; }
+    .sign { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; margin-top: 14px; }
+  </style>
+</head>
+<body>
+  <div class="slip">
+    <div class="center">
+      <p class="title">VISITOR GATE PASS</p>
+      <p class="sub">RBPSSK &bull; Pass ID: ${escapeHtml(passId)}</p>
+    </div>
+    <hr />
+    <div class="row">
+      ${p.visitorPhotoUrl ? `<img class="photo" src="${p.visitorPhotoUrl}" alt="" />` : ''}
+      <div class="meta">
+        <div><b>Name:</b> ${escapeHtml(p.visitorName)}${Number(p.extraPersons) > 0 ? ` (+${Number(p.extraPersons)})` : ''}</div>
+        <div><b>Phone:</b> ${escapeHtml(p.visitorPhone)}</div>
+        <div><b>In:</b> ${escapeHtml(fmtDateTime(p.inTime))}</div>
+        ${p.vehicleNumber ? `<div><b>Vehicle:</b> ${escapeHtml(p.vehicleNumber)}</div>` : ''}
+        ${p.comingFrom ? `<div><b>From:</b> ${escapeHtml(p.comingFrom)}</div>` : ''}
+      </div>
+    </div>
+    <hr />
+    <div class="dept">${assignLabel}</div>
+    <div class="helmet">${helmetText}</div>
+    ${p.qrDataUrl ? `<img class="qr" src="${p.qrDataUrl}" alt="QR" />` : ''}
+    <div class="token">Token: ${escapeHtml(p.passToken)}</div>
+    <div class="sign">
+      <span>Security: ________</span>
+      <span>HOD/Dept: ________</span>
+    </div>
+  </div>
+  <script>window.onload = function(){ setTimeout(function(){ window.print(); window.close(); }, 150); };</script>
+</body>
+</html>`);
+  w.document.close();
+}
+
 export function GatePassSecurityPage() {
   const { showToast } = useToast();
   const [deskMode, setDeskMode] = useState('visitors'); // 'visitors' | 'vehicle_meter'
@@ -929,32 +1007,50 @@ export function GatePassSecurityPage() {
       {/* Printable QR Pass Receipt Modal */}
       {receipt && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full max-h-[90dvh] overflow-y-auto space-y-4 text-center print:shadow-none">
+          <div className="bg-white rounded-3xl p-5 max-w-xs w-full max-h-[90dvh] overflow-y-auto space-y-3 text-black">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-orange-700">RBPSSK VISITOR PASS</span>
-              <button type="button" onClick={() => setReceipt(null)} className="p-1 rounded-lg hover:bg-surface-100 print:hidden">
+              <span className="text-[11px] font-bold text-orange-700">THERMAL PASS PREVIEW</span>
+              <button type="button" onClick={() => setReceipt(null)} className="p-1 rounded-lg hover:bg-surface-100">
                 <X className="w-4 h-4" />
               </button>
             </div>
-            {receipt.visitorPhotoUrl && (
-              <img src={receipt.visitorPhotoUrl} alt="" className="w-20 h-20 rounded-2xl object-cover mx-auto border border-surface-200" />
-            )}
-            <div>
-              <h4 className="text-base font-extrabold text-surface-900">{receipt.visitorName}</h4>
-              <p className="text-xs text-surface-500">
-                {receipt.visitorPhone} · {receipt.targetDepartment}
-                {Number(receipt.extraPersons) > 0 ? ` (+${receipt.extraPersons})` : ''}
+            <div className="border border-surface-300 rounded-xl p-3 bg-white space-y-2 text-left">
+              <div className="text-center border-b border-black pb-1.5">
+                <p className="text-sm font-extrabold tracking-wide">VISITOR GATE PASS</p>
+                <p className="text-[11px] font-bold">
+                  RBPSSK • Pass ID: {receipt.passNumber ? `GP-${receipt.passNumber}` : receipt.passToken}
+                </p>
+              </div>
+              <div className="flex gap-2.5 items-start border-b border-black pb-2">
+                {receipt.visitorPhotoUrl && (
+                  <img src={receipt.visitorPhotoUrl} alt="" className="w-14 h-16 object-cover border border-surface-300 shrink-0" />
+                )}
+                <div className="text-[11px] leading-snug space-y-0.5">
+                  <p><strong>Name:</strong> {receipt.visitorName}{Number(receipt.extraPersons) > 0 ? ` (+${receipt.extraPersons})` : ''}</p>
+                  <p><strong>Phone:</strong> {receipt.visitorPhone}</p>
+                  <p><strong>In:</strong> {fmtDateTime(receipt.inTime)}</p>
+                  {receipt.vehicleNumber && <p><strong>Vehicle:</strong> {receipt.vehicleNumber}</p>}
+                </div>
+              </div>
+              <p className="text-[11px] font-extrabold">
+                {receipt.assignType === 'HOD' && receipt.targetHodName
+                  ? `To (HOD): ${receipt.targetHodName} (${receipt.targetDepartment})`
+                  : `To (DEPARTMENT): ${receipt.targetDepartment || 'GENERAL'}`}
               </p>
-              {receipt.vehicleNumber && <p className="text-xs text-surface-600 font-semibold mt-0.5">Vehicle: {receipt.vehicleNumber}</p>}
+              <div className="border border-black text-center py-1 text-xs font-extrabold">
+                {receipt.helmetIssued ? `HELMET: YES${receipt.helmetNumber ? ` (${receipt.helmetNumber})` : ''}` : 'HELMET: NO'}
+              </div>
+              {receipt.qrDataUrl && <img src={receipt.qrDataUrl} alt="QR" className="w-28 h-28 mx-auto" />}
+              <p className="text-[10px] font-mono font-bold text-center break-all">Token: {receipt.passToken}</p>
+              <div className="flex justify-between text-[10px] font-bold pt-2">
+                <span>Security: _______</span>
+                <span>HOD/Dept: _______</span>
+              </div>
             </div>
-            {receipt.qrDataUrl && <img src={receipt.qrDataUrl} alt="QR" className="w-40 h-40 mx-auto border border-surface-200 rounded-xl p-1" />}
-            <p className="font-mono text-xs font-bold text-orange-700">
-              {receipt.passNumber ? `#${receipt.passNumber} · ` : ''}{receipt.passToken}
-            </p>
             <button
               type="button"
-              onClick={() => window.print()}
-              className="w-full py-2.5 rounded-xl bg-orange-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 print:hidden"
+              onClick={() => printThermalPass(receipt)}
+              className="w-full py-2.5 rounded-xl bg-orange-600 text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 hover:bg-orange-700"
             >
               <Printer className="w-4 h-4" /> Print Gate Pass
             </button>
