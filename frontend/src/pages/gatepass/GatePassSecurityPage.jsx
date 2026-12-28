@@ -795,7 +795,7 @@ export function GatePassSecurityPage() {
       {/* Vehicle Start / End Meter Modal */}
       {meterTripModal && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <form onSubmit={handleMeterSubmit} className="bg-white rounded-3xl p-6 max-w-md w-full space-y-4">
+          <form onSubmit={handleMeterSubmit} className="bg-white rounded-3xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-surface-900">
                 {meterTripModal.mode === 'start' ? 'Start Journey — Log Start Meter' : 'End Journey — Log End Meter'}
@@ -929,7 +929,7 @@ export function GatePassSecurityPage() {
       {/* Printable QR Pass Receipt Modal */}
       {receipt && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 max-w-sm w-full space-y-4 text-center print:shadow-none">
+          <div className="bg-white rounded-3xl p-6 max-w-sm w-full max-h-[90dvh] overflow-y-auto space-y-4 text-center print:shadow-none">
             <div className="flex items-center justify-between">
               <span className="text-xs font-bold text-orange-700">RBPSSK VISITOR PASS</span>
               <button type="button" onClick={() => setReceipt(null)} className="p-1 rounded-lg hover:bg-surface-100 print:hidden">

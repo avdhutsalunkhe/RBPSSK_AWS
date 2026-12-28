@@ -4,8 +4,8 @@
 
 @layer base {
   html {
-    /* Smoothly scales root rem across zoom levels & viewports while respecting user browser zoom */
-    font-size: clamp(14px, 0.25vw + 13px, 16px);
+    /* Diagonal-aware (width + height) fluid root rem scaling across screen sizes & 67%-150% browser zoom */
+    font-size: clamp(12.5px, calc(10.5px + 0.18vw + 0.18vh), 16.5px);
     overflow-x: clip;
   }
 
