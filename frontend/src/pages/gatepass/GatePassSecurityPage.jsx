@@ -48,39 +48,99 @@ function escapeHtml(s) {
 
 function printThermalPass(p) {
   if (!p) return;
-  const w = window.open('', '_blank', 'width=360,height=640');
-  if (!w) return;
+  const oldFrame = document.getElementById('rbpssk-thermal-print-frame');
+  if (oldFrame) oldFrame.remove();
+
+  const iframe = document.createElement('iframe');
+  iframe.id = 'rbpssk-thermal-print-frame';
+  iframe.style.position = 'fixed';
+  iframe.style.right = '0';
+  iframe.style.bottom = '0';
+  iframe.style.width = '0';
+  iframe.style.height = '0';
+  iframe.style.border = '0';
+  iframe.style.visibility = 'hidden';
+  document.body.appendChild(iframe);
+
   const passId = p.passNumber ? `GP-${p.passNumber}` : p.passToken;
-  const assignLabel = p.assignType === 'HOD' && p.targetHodName
-    ? `To (HOD): ${escapeHtml(p.targetHodName)} (${escapeHtml(p.targetDepartment)})`
+  const isHod = p.assignType === 'HOD' && Boolean(p.targetHodName);
+  const toLine = isHod
+    ? `To (HOD): ${escapeHtml(p.targetHodName)}`
     : `To (DEPARTMENT): ${escapeHtml(p.targetDepartment || 'GENERAL')}`;
+  const extraCount = Number(p.extraPersons ?? p.additionalPersons ?? 0);
+  const showVehicle = Boolean(p.hasVehicle && p.vehicleNumber);
   const helmetText = p.helmetIssued
-    ? `HELMET: YES${p.helmetNumber ? ` (${escapeHtml(p.helmetNumber)})` : ''}`
+    ? `HELMET: YES (${Number(p.helmetCount) || 1})`
     : 'HELMET: NO';
 
-  w.document.write(`<!DOCTYPE html>
+  const html = `<!DOCTYPE html>
 <html>
 <head>
   <meta charset="utf-8" />
   <title>Visitor Gate Pass ${escapeHtml(passId)}</title>
   <style>
-    @page { margin: 4mm; }
-    * { box-sizing: border-box; font-family: Arial, Helvetica, sans-serif; color: #000; }
-    body { margin: 0; padding: 0; background: #fff; }
-    .slip { width: 72mm; padding: 2mm 1mm; }
+    @page { size: 80mm auto; margin: 0; }
+    * {
+      box-sizing: border-box;
+      font-family: Arial, Helvetica, sans-serif;
+      color: #000000 !important;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #ffffff;
+    }
+    .slip {
+      width: 72mm;
+      max-width: 72mm;
+      box-sizing: border-box;
+      padding: 1.5mm 2mm;
+      margin: 0 auto;
+      background: #ffffff;
+    }
+    @media print {
+      html, body {
+        margin: 0;
+        padding: 0;
+        width: 80mm;
+        height: auto;
+      }
+      .slip {
+        margin: 0;
+      }
+    }
     .center { text-align: center; }
-    .title { font-size: 14px; font-weight: 800; letter-spacing: 0.3px; margin: 0; }
-    .sub { font-size: 10px; font-weight: 700; margin: 2px 0 6px; }
-    hr { border: 0; border-top: 1px solid #000; margin: 6px 0; }
-    .row { display: flex; gap: 8px; align-items: flex-start; }
-    .photo { width: 58px; height: 64px; object-fit: cover; border: 1px solid #ccc; flex-shrink: 0; }
-    .meta { font-size: 10.5px; line-height: 1.4; }
-    .meta b { font-weight: 700; }
-    .dept { font-size: 10.5px; font-weight: 800; margin: 4px 0; }
-    .helmet { border: 1.5px solid #000; text-align: center; font-size: 11px; font-weight: 800; padding: 4px 6px; margin: 6px 0; }
-    .qr { display: block; width: 96px; height: 96px; margin: 6px auto 4px; }
-    .token { font-size: 9px; font-weight: 700; text-align: center; word-break: break-all; margin-bottom: 10px; }
-    .sign { display: flex; justify-content: space-between; font-size: 9.5px; font-weight: 700; margin-top: 14px; }
+    .title { font-size: 13pt; font-weight: 900; letter-spacing: 0.2px; margin: 0; line-height: 1.15; }
+    .sub { font-size: 8.5pt; font-weight: 800; margin: 1mm 0 0; }
+    hr { border: 0; border-top: 1.5px solid #000000; margin: 1.5mm 0; }
+    .row { display: flex; gap: 2mm; align-items: flex-start; }
+    .photo { width: 17mm; height: 21mm; object-fit: cover; border: 1px solid #000000; flex-shrink: 0; }
+    .meta { font-size: 8.5pt; font-weight: 700; line-height: 1.3; min-width: 0; word-break: break-word; }
+    .meta b { font-weight: 900; }
+    .details { font-size: 8.5pt; font-weight: 800; line-height: 1.35; }
+    .helmet {
+      border: 1.5px solid #000000;
+      text-align: center;
+      font-size: 9.5pt;
+      font-weight: 900;
+      padding: 1mm 1.5mm;
+      margin: 1.8mm 0;
+      ${p.helmetIssued ? 'background: #ffeb00;' : 'background: #ffffff;'}
+    }
+    .qr { display: block; width: 23mm; height: 23mm; margin: 1.5mm auto 1mm; }
+    .token { font-size: 7.5pt; font-weight: 800; text-align: center; word-break: break-all; margin: 0 0 2.5mm; }
+    .sign {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 2mm;
+      font-size: 8pt;
+      font-weight: 800;
+      white-space: nowrap;
+      margin-top: 2.5mm;
+    }
   </style>
 </head>
 <body>
@@ -93,27 +153,57 @@ function printThermalPass(p) {
     <div class="row">
       ${p.visitorPhotoUrl ? `<img class="photo" src="${p.visitorPhotoUrl}" alt="" />` : ''}
       <div class="meta">
-        <div><b>Name:</b> ${escapeHtml(p.visitorName)}${Number(p.extraPersons) > 0 ? ` (+${Number(p.extraPersons)})` : ''}</div>
+        <div><b>Name:</b> ${escapeHtml(p.visitorName)}${extraCount > 0 ? ` (+${extraCount})` : ''}</div>
         <div><b>Phone:</b> ${escapeHtml(p.visitorPhone)}</div>
         <div><b>In:</b> ${escapeHtml(fmtDateTime(p.inTime))}</div>
-        ${p.vehicleNumber ? `<div><b>Vehicle:</b> ${escapeHtml(p.vehicleNumber)}</div>` : ''}
-        ${p.comingFrom ? `<div><b>From:</b> ${escapeHtml(p.comingFrom)}</div>` : ''}
       </div>
     </div>
     <hr />
-    <div class="dept">${assignLabel}</div>
+    <div class="details">
+      <div>${toLine}</div>
+      ${showVehicle ? `<div>Vehicle: ${escapeHtml(p.vehicleNumber)}</div>` : ''}
+      ${p.comingFrom ? `<div>From: ${escapeHtml(p.comingFrom)}</div>` : ''}
+      ${isHod && p.targetDepartment ? `<div>Dept: ${escapeHtml(p.targetDepartment)}</div>` : ''}
+    </div>
     <div class="helmet">${helmetText}</div>
     ${p.qrDataUrl ? `<img class="qr" src="${p.qrDataUrl}" alt="QR" />` : ''}
     <div class="token">Token: ${escapeHtml(p.passToken)}</div>
     <div class="sign">
-      <span>Security: ________</span>
-      <span>HOD/Dept: ________</span>
+      <span>Security: _______</span>
+      <span>HOD/Dept: _______</span>
     </div>
   </div>
-  <script>window.onload = function(){ setTimeout(function(){ window.print(); window.close(); }, 150); };</script>
 </body>
-</html>`);
-  w.document.close();
+</html>`;
+
+  const doc = iframe.contentWindow.document;
+  doc.open();
+  doc.write(html);
+  doc.close();
+
+  const triggerPrint = () => {
+    try {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    } finally {
+      setTimeout(() => iframe.remove(), 1500);
+    }
+  };
+
+  const imgs = Array.from(doc.images || []);
+  if (imgs.length === 0 || imgs.every((img) => img.complete)) {
+    setTimeout(triggerPrint, 80);
+  } else {
+    let loaded = 0;
+    const done = () => {
+      loaded += 1;
+      if (loaded >= imgs.length) setTimeout(triggerPrint, 80);
+    };
+    imgs.forEach((img) => {
+      img.onload = done;
+      img.onerror = done;
+    });
+  }
 }
 
 export function GatePassSecurityPage() {
@@ -1014,35 +1104,39 @@ export function GatePassSecurityPage() {
                 <X className="w-4 h-4" />
               </button>
             </div>
-            <div className="border border-surface-300 rounded-xl p-3 bg-white space-y-2 text-left">
+            <div className="border border-surface-300 rounded-xl p-3 bg-white space-y-2 text-left text-black">
               <div className="text-center border-b border-black pb-1.5">
-                <p className="text-sm font-extrabold tracking-wide">VISITOR GATE PASS</p>
+                <p className="text-sm font-black tracking-wide">VISITOR GATE PASS</p>
                 <p className="text-[11px] font-bold">
                   RBPSSK • Pass ID: {receipt.passNumber ? `GP-${receipt.passNumber}` : receipt.passToken}
                 </p>
               </div>
               <div className="flex gap-2.5 items-start border-b border-black pb-2">
                 {receipt.visitorPhotoUrl && (
-                  <img src={receipt.visitorPhotoUrl} alt="" className="w-14 h-16 object-cover border border-surface-300 shrink-0" />
+                  <img src={receipt.visitorPhotoUrl} alt="" className="w-14 h-[4.375rem] object-cover border border-black shrink-0" />
                 )}
-                <div className="text-[11px] leading-snug space-y-0.5">
+                <div className="text-[11px] font-bold leading-snug space-y-0.5">
                   <p><strong>Name:</strong> {receipt.visitorName}{Number(receipt.extraPersons) > 0 ? ` (+${receipt.extraPersons})` : ''}</p>
                   <p><strong>Phone:</strong> {receipt.visitorPhone}</p>
                   <p><strong>In:</strong> {fmtDateTime(receipt.inTime)}</p>
-                  {receipt.vehicleNumber && <p><strong>Vehicle:</strong> {receipt.vehicleNumber}</p>}
                 </div>
               </div>
-              <p className="text-[11px] font-extrabold">
-                {receipt.assignType === 'HOD' && receipt.targetHodName
-                  ? `To (HOD): ${receipt.targetHodName} (${receipt.targetDepartment})`
-                  : `To (DEPARTMENT): ${receipt.targetDepartment || 'GENERAL'}`}
-              </p>
-              <div className="border border-black text-center py-1 text-xs font-extrabold">
-                {receipt.helmetIssued ? `HELMET: YES${receipt.helmetNumber ? ` (${receipt.helmetNumber})` : ''}` : 'HELMET: NO'}
+              <div className="text-[11px] font-extrabold leading-snug space-y-0.5">
+                <p>
+                  {receipt.assignType === 'HOD' && receipt.targetHodName
+                    ? `To (HOD): ${receipt.targetHodName}`
+                    : `To (DEPARTMENT): ${receipt.targetDepartment || 'GENERAL'}`}
+                </p>
+                {receipt.hasVehicle && receipt.vehicleNumber && <p>Vehicle: {receipt.vehicleNumber}</p>}
+                {receipt.comingFrom && <p>From: {receipt.comingFrom}</p>}
+                {receipt.assignType === 'HOD' && receipt.targetDepartment && <p>Dept: {receipt.targetDepartment}</p>}
               </div>
-              {receipt.qrDataUrl && <img src={receipt.qrDataUrl} alt="QR" className="w-28 h-28 mx-auto" />}
+              <div className={`border-2 border-black text-center py-1 text-xs font-black ${receipt.helmetIssued ? 'bg-[#ffeb00]' : 'bg-white'}`}>
+                {receipt.helmetIssued ? `HELMET: YES (${Number(receipt.helmetCount) || 1})` : 'HELMET: NO'}
+              </div>
+              {receipt.qrDataUrl && <img src={receipt.qrDataUrl} alt="QR" className="w-24 h-24 mx-auto" />}
               <p className="text-[10px] font-mono font-bold text-center break-all">Token: {receipt.passToken}</p>
-              <div className="flex justify-between text-[10px] font-bold pt-2">
+              <div className="flex justify-between text-[10px] font-extrabold pt-1 whitespace-nowrap">
                 <span>Security: _______</span>
                 <span>HOD/Dept: _______</span>
               </div>
