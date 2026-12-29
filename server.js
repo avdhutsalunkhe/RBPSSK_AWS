@@ -854,6 +854,7 @@ function sanitizeUser(user) {
     feedbackModuleAccess: user.feedbackModuleAccess !== undefined ? Boolean(user.feedbackModuleAccess) : (user.username === '2668' || user.role === 'superadmin'),
     vehicleRoles: Array.isArray(user.vehicleRoles) ? user.vehicleRoles : ((user.username === '2668' || user.role === 'superadmin' || user.role === 'admin') ? ['user', 'gma', 'vi'] : ['user']),
     gatepassRoles: Array.isArray(user.gatepassRoles) ? user.gatepassRoles : ((user.username === '2668' || user.role === 'superadmin' || user.role === 'admin') ? ['security', 'department', 'reports'] : []),
+    helpdeskRoles: Array.isArray(user.helpdeskRoles) ? user.helpdeskRoles : ((user.username === '2668' || user.role === 'superadmin' || user.role === 'admin') ? ['requester', 'technician', 'coordinator'] : ['requester']),
     canAccessWorkplace: user.canAccessWorkplace !== undefined ? Boolean(user.canAccessWorkplace) : true,
     workplaceSections: Array.isArray(user.workplaceSections) ? user.workplaceSections : null,
     canAccessCentralPortal: user.canAccessCentralPortal !== undefined ? Boolean(user.canAccessCentralPortal) : (user.username === '2668' || user.role === 'admin' || user.role === 'superadmin'),

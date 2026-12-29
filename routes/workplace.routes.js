@@ -188,7 +188,23 @@ module.exports = function createWorkplaceRoutes(deps) {
     } catch {}
   }
 
-  router.get('/employees', requireAdmin, async (req, res) => {
+  function getUserHelpdeskRoles(user) {
+    if (!user) return [];
+    if (user.role === 'superadmin' || user.username === '2668') return ['requester', 'technician', 'coordinator'];
+    if (Array.isArray(user.helpdeskRoles)) return user.helpdeskRoles;
+    if (user.role === 'admin') return ['requester', 'technician', 'coordinator'];
+    return ['requester'];
+  }
+
+  function requireHelpdeskCoordinator(req, res, next) {
+    const roles = getUserHelpdeskRoles(req.user);
+    if (req.user.role === 'superadmin' || req.user.username === '2668' || req.user.role === 'admin' || roles.includes('coordinator')) {
+      return next();
+    }
+    return res.status(403).json({ error: 'IT Helpdesk Coordinator access required.' });
+  }
+
+  router.get('/employees', requireHelpdeskCoordinator, async (req, res) => {
     const users = await readJsonFile(USERS_FILE, []);
     const employees = users
       .filter((u) => u.isActive !== false)
@@ -203,10 +219,11 @@ module.exports = function createWorkplaceRoutes(deps) {
     res.json({ employees });
   });
 
-  router.get('/tickets', requireSection('tickets'), async (req, res) => {
+  router.get('/tickets', requireAuth, async (req, res) => {
     let list = await readJsonFile(FILES.tickets, []);
-    const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
-    if (!isAdminUser) {
+    const roles = getUserHelpdeskRoles(req.user);
+    const isCoordinator = req.user.role === 'admin' || req.user.role === 'superadmin' || req.user.username === '2668' || roles.includes('coordinator');
+    if (!isCoordinator) {
       list = list.filter((t) =>
         String(t.userId) === String(req.user.id) ||
         String(t.assignment?.assignedToId || '') === String(req.user.id)
@@ -222,7 +239,11 @@ module.exports = function createWorkplaceRoutes(deps) {
     res.json({ tickets: list });
   });
 
-  router.post('/tickets', requireSection('tickets'), async (req, res) => {
+  router.post('/tickets', requireAuth, async (req, res) => {
+    const roles = getUserHelpdeskRoles(req.user);
+    if (!roles.includes('requester') && !roles.includes('coordinator') && req.user.role !== 'admin' && req.user.role !== 'superadmin') {
+      return res.status(403).json({ error: 'IT Helpdesk Requester access required.' });
+    }
     const { subject, category = 'Portal Access', priority = 'Medium', description = '', assetTag = '' } = req.body || {};
     if (!subject || !String(subject).trim()) return res.status(400).json({ error: 'Subject is required' });
     const list = await readJsonFile(FILES.tickets, []);
@@ -270,7 +291,7 @@ module.exports = function createWorkplaceRoutes(deps) {
     res.status(201).json({ success: true, ticket });
   });
 
-  router.patch('/tickets/:id/assign', requireAdmin, async (req, res) => {
+  router.patch('/tickets/:id/assign', requireHelpdeskCoordinator, async (req, res) => {
     const { assignedToId, note = '' } = req.body || {};
     if (!assignedToId) return res.status(400).json({ error: 'assignedToId is required' });
 
@@ -322,7 +343,7 @@ module.exports = function createWorkplaceRoutes(deps) {
     res.json({ success: true, ticket });
   });
 
-  router.patch('/tickets/:id/status', requireSection('tickets'), async (req, res) => {
+  router.patch('/tickets/:id/status', requireAuth, async (req, res) => {
     const { status, resolutionNote = '' } = req.body || {};
     const allowed = ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
     if (!allowed.includes(status)) {
@@ -333,7 +354,8 @@ module.exports = function createWorkplaceRoutes(deps) {
     const ticket = list.find((t) => t.id === req.params.id);
     if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
 
-    const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const roles = getUserHelpdeskRoles(req.user);
+    const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin' || req.user.username === '2668' || roles.includes('coordinator');
     const isAssignee = String(ticket.assignment?.assignedToId || '') === String(req.user.id);
     if (!isAdminUser && !isAssignee) {
       return res.status(403).json({ error: 'Only Admin or the assigned employee can update this ticket status.' });

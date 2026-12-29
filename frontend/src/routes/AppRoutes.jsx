@@ -6,6 +6,7 @@ import { RequireToolsAccess } from './RequireToolsAccess';
 import { RequireWorkplaceAccess } from './RequireWorkplaceAccess';
 import { RequireVehicleAccess } from './RequireVehicleAccess';
 import { RequireGatepassAccess } from './RequireGatepassAccess';
+import { RequireHelpdeskAccess } from './RequireHelpdeskAccess';
 import { RequireFeedbackAccess } from './RequireFeedbackAccess';
 import { PublicOnly } from './PublicOnly';
 import { AppLayout } from '../components/layout/AppLayout';
@@ -23,6 +24,9 @@ const VehicleViPage = lazy(() => import('../pages/vehicles/VehicleViPage').then(
 const GatePassSecurityPage = lazy(() => import('../pages/gatepass/GatePassSecurityPage').then((m) => ({ default: m.GatePassSecurityPage })));
 const GatePassDepartmentPage = lazy(() => import('../pages/gatepass/GatePassDepartmentPage').then((m) => ({ default: m.GatePassDepartmentPage })));
 const GatePassReportsPage = lazy(() => import('../pages/gatepass/GatePassReportsPage').then((m) => ({ default: m.GatePassReportsPage })));
+const HelpdeskUserPage = lazy(() => import('../pages/helpdesk/HelpdeskUserPage').then((m) => ({ default: m.HelpdeskUserPage })));
+const HelpdeskAssignedPage = lazy(() => import('../pages/helpdesk/HelpdeskAssignedPage').then((m) => ({ default: m.HelpdeskAssignedPage })));
+const HelpdeskAdminPage = lazy(() => import('../pages/helpdesk/HelpdeskAdminPage').then((m) => ({ default: m.HelpdeskAdminPage })));
 const FeedbackAdminPage = lazy(() => import('../pages/feedback/FeedbackAdminPage').then((m) => ({ default: m.FeedbackAdminPage })));
 const ExtensionPage = lazy(() => import('../pages/ext/ExtensionPage').then((m) => ({ default: m.ExtensionPage })));
 const ForbiddenPage = lazy(() => import('../pages/errors/ForbiddenPage').then((m) => ({ default: m.ForbiddenPage })));
@@ -90,6 +94,15 @@ export function AppRoutes() {
             </Route>
             <Route element={<RequireGatepassAccess role="reports" />}>
               <Route path="/gatepass/reports" element={<GatePassReportsPage />} />
+            </Route>
+            <Route element={<RequireHelpdeskAccess role="requester" />}>
+              <Route path="/helpdesk/my" element={<HelpdeskUserPage />} />
+            </Route>
+            <Route element={<RequireHelpdeskAccess role="technician" />}>
+              <Route path="/helpdesk/assigned" element={<HelpdeskAssignedPage />} />
+            </Route>
+            <Route element={<RequireHelpdeskAccess role="coordinator" />}>
+              <Route path="/helpdesk/admin" element={<HelpdeskAdminPage />} />
             </Route>
             <Route element={<RequireToolsAccess />}>
               <Route path="/tools" element={<ToolsPage />} />

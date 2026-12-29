@@ -895,7 +895,7 @@ module.exports = function createAdminRoutes(deps) {
 
   const handleUpdatePermissions = async (req, res) => {
     const userId = req.params.id;
-    const { portalIds, canAccessCrushing, canAccessAttendance, canAccessTools, feedbackModuleAccess, vehicleRoles, gatepassRoles, canAccessWorkplace, workplaceSections, canAccessCentralPortal, canUploadProduction, assignedUnit, assignedStreams } = req.body;
+    const { portalIds, canAccessCrushing, canAccessAttendance, canAccessTools, feedbackModuleAccess, vehicleRoles, gatepassRoles, helpdeskRoles, canAccessWorkplace, workplaceSections, canAccessCentralPortal, canUploadProduction, assignedUnit, assignedStreams } = req.body;
 
     if (!Array.isArray(portalIds)) {
       return res.status(400).json({ error: 'portalIds must be an array' });
@@ -910,6 +910,9 @@ module.exports = function createAdminRoutes(deps) {
       : undefined;
     const cleanGatepassRoles = Array.isArray(gatepassRoles)
       ? gatepassRoles.map(r => String(r).trim()).filter(r => ['security', 'department', 'reports'].includes(r))
+      : undefined;
+    const cleanHelpdeskRoles = Array.isArray(helpdeskRoles)
+      ? helpdeskRoles.map(r => String(r).trim()).filter(r => ['requester', 'technician', 'coordinator'].includes(r))
       : undefined;
     const hasWorkplace = canAccessWorkplace !== undefined ? Boolean(canAccessWorkplace) : true;
     const cleanWorkplaceSections = Array.isArray(workplaceSections)
@@ -933,6 +936,7 @@ module.exports = function createAdminRoutes(deps) {
         feedbackModuleAccess: hasFeedbackModule,
         ...(cleanVehicleRoles !== undefined ? { vehicleRoles: cleanVehicleRoles } : {}),
         ...(cleanGatepassRoles !== undefined ? { gatepassRoles: cleanGatepassRoles } : {}),
+        ...(cleanHelpdeskRoles !== undefined ? { helpdeskRoles: cleanHelpdeskRoles } : {}),
         canAccessWorkplace: hasWorkplace,
         ...(cleanWorkplaceSections !== undefined ? { workplaceSections: cleanWorkplaceSections } : {}),
         canAccessCentralPortal: hasCentralPortal,
@@ -957,6 +961,7 @@ module.exports = function createAdminRoutes(deps) {
       targetUser.feedbackModuleAccess = hasFeedbackModule;
       if (cleanVehicleRoles !== undefined) targetUser.vehicleRoles = cleanVehicleRoles;
       if (cleanGatepassRoles !== undefined) targetUser.gatepassRoles = cleanGatepassRoles;
+      if (cleanHelpdeskRoles !== undefined) targetUser.helpdeskRoles = cleanHelpdeskRoles;
       targetUser.canAccessWorkplace = hasWorkplace;
       if (cleanWorkplaceSections !== undefined) targetUser.workplaceSections = cleanWorkplaceSections;
       targetUser.canAccessCentralPortal = hasCentralPortal;
@@ -1084,6 +1089,13 @@ module.exports = function createAdminRoutes(deps) {
         gatepassRoles = ['security', 'department', 'reports'];
       }
 
+      let helpdeskRoles = ['requester'];
+      if (targetUser && Array.isArray(targetUser.helpdeskRoles)) {
+        helpdeskRoles = targetUser.helpdeskRoles;
+      } else if (targetUser && (targetUser.username === '2668' || targetUser.role === 'superadmin' || targetUser.role === 'admin')) {
+        helpdeskRoles = ['requester', 'technician', 'coordinator'];
+      }
+
       if (targetUser && targetUser.canAccessWorkplace !== undefined) {
         canAccessWorkplace = Boolean(targetUser.canAccessWorkplace);
       }
@@ -1115,6 +1127,7 @@ module.exports = function createAdminRoutes(deps) {
       feedbackModuleAccess,
       vehicleRoles,
       gatepassRoles,
+      helpdeskRoles,
       canAccessWorkplace,
       workplaceSections,
       canAccessCentralPortal,

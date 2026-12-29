@@ -45,6 +45,12 @@ export function AppSidebar({ isOpen, onClose }) {
   const hasGpSecurity = gatepassRoles.includes('security');
   const hasGpDepartment = gatepassRoles.includes('department');
   const hasGpReports = gatepassRoles.includes('reports');
+  const helpdeskRoles = isSuperAdmin
+    ? ['requester', 'technician', 'coordinator']
+    : (Array.isArray(user?.helpdeskRoles) ? user.helpdeskRoles : (user?.role === 'admin' ? ['requester', 'technician', 'coordinator'] : ['requester']));
+  const hasHelpdeskRequester = helpdeskRoles.includes('requester');
+  const hasHelpdeskTechnician = helpdeskRoles.includes('technician');
+  const hasHelpdeskCoordinator = helpdeskRoles.includes('coordinator');
 
   const formatSeconds = (sec) => {
     const m = Math.floor(sec / 60);
@@ -174,6 +180,33 @@ export function AppSidebar({ isOpen, onClose }) {
                   <div className="flex items-center gap-3">
                     <FileText className="w-4 h-4 text-surface-500 group-hover:text-rose-600 transition-colors" />
                     <span>{lang === 'mr' ? 'गेटपास अहवाल' : 'Gatepass Reports'}</span>
+                  </div>
+                </NavLink>
+              )}
+
+              {hasHelpdeskRequester && (
+                <NavLink to="/helpdesk/my" onClick={onClose} className={navItemClass}>
+                  <div className="flex items-center gap-3">
+                    <FileText className="w-4 h-4 text-surface-500 group-hover:text-indigo-600 transition-colors" />
+                    <span>{lang === 'mr' ? 'IT मदत केंद्र' : 'Raise IT Issue'}</span>
+                  </div>
+                </NavLink>
+              )}
+
+              {hasHelpdeskTechnician && (
+                <NavLink to="/helpdesk/assigned" onClick={onClose} className={navItemClass}>
+                  <div className="flex items-center gap-3">
+                    <Wrench className="w-4 h-4 text-surface-500 group-hover:text-sky-600 transition-colors" />
+                    <span>{lang === 'mr' ? 'नेमलेली IT कामे' : 'Assigned IT Tasks'}</span>
+                  </div>
+                </NavLink>
+              )}
+
+              {hasHelpdeskCoordinator && (
+                <NavLink to="/helpdesk/admin" onClick={onClose} className={navItemClass}>
+                  <div className="flex items-center gap-3">
+                    <ShieldCheck className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
+                    <span>{lang === 'mr' ? 'IT तिकीट समन्वय' : 'IT Helpdesk Admin'}</span>
                   </div>
                 </NavLink>
               )}
