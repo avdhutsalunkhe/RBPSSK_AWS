@@ -53,7 +53,7 @@ export function HelpdeskUserPage() {
             <Ticket className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-[clamp(1.2rem,2vw,1.5rem)] font-extrabold text-surface-900">IT Helpdesk — Raise &amp; Track Issues</h1>
+            <h1 className="text-[clamp(1.2rem,2vw,1.5rem)] font-extrabold text-surface-900">IT Helpdesk: Raise &amp; Track Issues</h1>
             <p className="text-xs sm:text-sm text-surface-500">Submit IT support requests and track their live assignment and resolution.</p>
           </div>
         </div>

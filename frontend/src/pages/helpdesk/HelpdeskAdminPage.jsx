@@ -40,7 +40,7 @@ export function HelpdeskAdminPage() {
             <ShieldCheck className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-[clamp(1.2rem,2vw,1.5rem)] font-extrabold text-surface-900">IT Helpdesk — Coordinator &amp; Assignment</h1>
+            <h1 className="text-[clamp(1.2rem,2vw,1.5rem)] font-extrabold text-surface-900">IT Helpdesk: Coordinator &amp; Assignment</h1>
             <p className="text-xs sm:text-sm text-surface-500">Raise internal IT tickets, assign tickets to employees, and close resolved issues.</p>
           </div>
         </div>

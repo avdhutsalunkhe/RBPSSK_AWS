@@ -43,7 +43,7 @@ export function HelpdeskAssignedPage() {
             <Wrench className="w-5 h-5" />
           </div>
           <div>
-            <h1 className="text-[clamp(1.2rem,2vw,1.5rem)] font-extrabold text-surface-900">IT Helpdesk — Assigned to Me</h1>
+            <h1 className="text-[clamp(1.2rem,2vw,1.5rem)] font-extrabold text-surface-900">IT Helpdesk: Assigned to Me</h1>
             <p className="text-xs sm:text-sm text-surface-500">Work on IT issues assigned to you and submit resolution notes.</p>
           </div>
         </div>

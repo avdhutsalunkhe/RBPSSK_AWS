@@ -314,7 +314,7 @@ export function GatePassSecurityPage() {
         if (meterTime) fd.append('inTime', meterTime);
         if (meterPhoto) fd.append('endMeterPhoto', meterPhoto);
         const res = await api.patch(`/api/vehicles/requests/${trip._id}/end-trip`, fd);
-        showToast(`Journey ended for ${trip.requestCode} — Distance: ${res.totalDistanceKm} km`, 'success');
+        showToast(`Journey ended for ${trip.requestCode} (Distance: ${res.totalDistanceKm} km)`, 'success');
       }
       setMeterTripModal(null);
       loadVehicleTrips();
@@ -808,7 +808,7 @@ export function GatePassSecurityPage() {
                     : 'bg-white border-surface-200 text-surface-700 hover:bg-surface-50'
                 }`}
               >
-                Yes — issued
+                Yes (issued)
               </button>
               <button
                 type="button"
@@ -966,7 +966,7 @@ export function GatePassSecurityPage() {
           <form onSubmit={handleMeterSubmit} className="bg-white rounded-3xl p-6 max-w-md w-full max-h-[90dvh] overflow-y-auto space-y-4">
             <div className="flex items-center justify-between">
               <h3 className="text-sm font-extrabold text-surface-900">
-                {meterTripModal.mode === 'start' ? 'Start Journey — Log Start Meter' : 'End Journey — Log End Meter'}
+                {meterTripModal.mode === 'start' ? 'Start Journey: Log Start Meter' : 'End Journey: Log End Meter'}
               </h3>
               <button type="button" onClick={() => setMeterTripModal(null)} className="p-1 rounded-lg hover:bg-surface-100">
                 <X className="w-4 h-4" />
