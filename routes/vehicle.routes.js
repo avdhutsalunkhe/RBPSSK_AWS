@@ -141,16 +141,13 @@ module.exports = function createVehicleRoutes(deps) {
     };
   }
 
-  function hasSecurityRole(user) {
-    if (!user) return false;
-    if (user.role === 'superadmin' || user.username === '2668' || user.role === 'admin') return true;
-    return Array.isArray(user.gatepassRoles) && user.gatepassRoles.includes('security');
-  }
-
   function requireSecurityOrVi(req, res, next) {
+    if (!req.user) return res.status(401).json({ error: 'Authentication required.' });
     const roles = getUserVehicleRoles(req.user);
-    if (roles.includes('vi') || hasSecurityRole(req.user)) return next();
-    return res.status(403).json({ error: 'Security Officer or Vehicle In-Charge access required.' });
+    if (roles.includes('vi') || req.user.role === 'admin' || req.user.role === 'superadmin' || req.user.username === '2668') {
+      return next();
+    }
+    return res.status(403).json({ error: 'Admin or Vehicle In-Charge access required.' });
   }
 
   function toIdStr(val) {

@@ -619,13 +619,14 @@ app.use((req, res, next) => {
   }
 
   const origin = req.headers.origin;
+  const externalOrigins = ['https://io.rajarambapu.sugarconnect.in', 'http://io.rajarambapu.sugarconnect.in'];
   if (origin) {
-    const isAllowed = ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin);
+    const isAllowed = ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin) || externalOrigins.includes(origin);
     if (isAllowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
       res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, PATCH, OPTIONS');
-      res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, X-CSRF-Token');
+      res.setHeader('Access-Control-Allow-Headers', 'Origin, X-Requested-With, Content-Type, Accept, X-CSRF-Token, Authorization');
     }
   }
   if (req.method === 'OPTIONS') {
@@ -853,7 +854,6 @@ function sanitizeUser(user) {
     canAccessTools: user.canAccessTools !== undefined ? Boolean(user.canAccessTools) : (user.username === '2668' || user.role === 'superadmin'),
     feedbackModuleAccess: user.feedbackModuleAccess !== undefined ? Boolean(user.feedbackModuleAccess) : (user.username === '2668' || user.role === 'superadmin'),
     vehicleRoles: Array.isArray(user.vehicleRoles) ? user.vehicleRoles : ((user.username === '2668' || user.role === 'superadmin' || user.role === 'admin') ? ['user', 'gma', 'vi'] : ['user']),
-    gatepassRoles: Array.isArray(user.gatepassRoles) ? user.gatepassRoles : ((user.username === '2668' || user.role === 'superadmin' || user.role === 'admin') ? ['security', 'department', 'reports'] : []),
     helpdeskRoles: Array.isArray(user.helpdeskRoles) ? user.helpdeskRoles : ((user.username === '2668' || user.role === 'superadmin' || user.role === 'admin') ? ['requester', 'technician', 'coordinator'] : ['requester']),
     canAccessWorkplace: user.canAccessWorkplace !== undefined ? Boolean(user.canAccessWorkplace) : true,
     workplaceSections: Array.isArray(user.workplaceSections) ? user.workplaceSections : null,

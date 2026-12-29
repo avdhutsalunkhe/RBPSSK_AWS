@@ -14,7 +14,6 @@ const createFeaturesRoutes = require('./features.routes');
 const createWorkplaceRoutes = require('./workplace.routes');
 const createFeedbackModule = require('./feedback.routes');
 const createVehicleRoutes = require('./vehicle.routes');
-const createGatepassRoutes = require('./gatepass.routes');
 
 /**
  * Main Centralized API Router Aggregator
@@ -72,9 +71,6 @@ module.exports = function createApiRouter(deps) {
 
   // 3-Module Vehicle Management & Dispatch System
   router.use('/vehicles', createVehicleRoutes(deps));
-
-  // 3-Module Gatepass & Visitor Management System
-  router.use('/gatepass', createGatepassRoutes(deps));
 
   // Chrome Browser Extension Autofill
   router.use('/extension', createExtensionRoutes(deps));

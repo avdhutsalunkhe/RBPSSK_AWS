@@ -39,12 +39,6 @@ export function AppSidebar({ isOpen, onClose }) {
   const hasVehicleUser = vehicleRoles.includes('user');
   const hasVehicleGma = vehicleRoles.includes('gma');
   const hasVehicleVi = vehicleRoles.includes('vi');
-  const gatepassRoles = isSuperAdmin
-    ? ['security', 'department', 'reports']
-    : (Array.isArray(user?.gatepassRoles) ? user.gatepassRoles : (user?.role === 'admin' ? ['security', 'department', 'reports'] : []));
-  const hasGpSecurity = gatepassRoles.includes('security');
-  const hasGpDepartment = gatepassRoles.includes('department');
-  const hasGpReports = gatepassRoles.includes('reports');
   const helpdeskRoles = isSuperAdmin
     ? ['requester', 'technician', 'coordinator']
     : (Array.isArray(user?.helpdeskRoles) ? user.helpdeskRoles : (user?.role === 'admin' ? ['requester', 'technician', 'coordinator'] : ['requester']));
@@ -153,33 +147,6 @@ export function AppSidebar({ isOpen, onClose }) {
                   <div className="flex items-center gap-3">
                     <Wrench className="w-4 h-4 text-surface-500 group-hover:text-emerald-600 transition-colors" />
                     <span>{lang === 'mr' ? 'VI वाहन व्यवस्थापन' : 'VI Vehicle Dispatch'}</span>
-                  </div>
-                </NavLink>
-              )}
-
-              {hasGpSecurity && (
-                <NavLink to="/gatepass/security" onClick={onClose} className={navItemClass}>
-                  <div className="flex items-center gap-3">
-                    <ShieldCheck className="w-4 h-4 text-surface-500 group-hover:text-sky-600 transition-colors" />
-                    <span>{lang === 'mr' ? 'सुरक्षा गेटपास' : 'Security Gatepass'}</span>
-                  </div>
-                </NavLink>
-              )}
-
-              {hasGpDepartment && (
-                <NavLink to="/gatepass/department" onClick={onClose} className={navItemClass}>
-                  <div className="flex items-center gap-3">
-                    <Users className="w-4 h-4 text-surface-500 group-hover:text-indigo-600 transition-colors" />
-                    <span>{lang === 'mr' ? 'विभाग अभ्यागत' : 'Dept Visitors'}</span>
-                  </div>
-                </NavLink>
-              )}
-
-              {hasGpReports && (
-                <NavLink to="/gatepass/reports" onClick={onClose} className={navItemClass}>
-                  <div className="flex items-center gap-3">
-                    <FileText className="w-4 h-4 text-surface-500 group-hover:text-rose-600 transition-colors" />
-                    <span>{lang === 'mr' ? 'गेटपास अहवाल' : 'Gatepass Reports'}</span>
                   </div>
                 </NavLink>
               )}

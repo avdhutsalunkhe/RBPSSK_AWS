@@ -5,7 +5,6 @@ import { RequireAdmin } from './RequireAdmin';
 import { RequireToolsAccess } from './RequireToolsAccess';
 import { RequireWorkplaceAccess } from './RequireWorkplaceAccess';
 import { RequireVehicleAccess } from './RequireVehicleAccess';
-import { RequireGatepassAccess } from './RequireGatepassAccess';
 import { RequireHelpdeskAccess } from './RequireHelpdeskAccess';
 import { RequireFeedbackAccess } from './RequireFeedbackAccess';
 import { PublicOnly } from './PublicOnly';
@@ -21,9 +20,6 @@ const ToolsPage = lazy(() => import('../pages/tools/ToolsPage').then((m) => ({ d
 const VehicleUserPage = lazy(() => import('../pages/vehicles/VehicleUserPage').then((m) => ({ default: m.VehicleUserPage })));
 const VehicleGmaPage = lazy(() => import('../pages/vehicles/VehicleGmaPage').then((m) => ({ default: m.VehicleGmaPage })));
 const VehicleViPage = lazy(() => import('../pages/vehicles/VehicleViPage').then((m) => ({ default: m.VehicleViPage })));
-const GatePassSecurityPage = lazy(() => import('../pages/gatepass/GatePassSecurityPage').then((m) => ({ default: m.GatePassSecurityPage })));
-const GatePassDepartmentPage = lazy(() => import('../pages/gatepass/GatePassDepartmentPage').then((m) => ({ default: m.GatePassDepartmentPage })));
-const GatePassReportsPage = lazy(() => import('../pages/gatepass/GatePassReportsPage').then((m) => ({ default: m.GatePassReportsPage })));
 const HelpdeskUserPage = lazy(() => import('../pages/helpdesk/HelpdeskUserPage').then((m) => ({ default: m.HelpdeskUserPage })));
 const HelpdeskAssignedPage = lazy(() => import('../pages/helpdesk/HelpdeskAssignedPage').then((m) => ({ default: m.HelpdeskAssignedPage })));
 const HelpdeskAdminPage = lazy(() => import('../pages/helpdesk/HelpdeskAdminPage').then((m) => ({ default: m.HelpdeskAdminPage })));
@@ -85,15 +81,6 @@ export function AppRoutes() {
             </Route>
             <Route element={<RequireVehicleAccess role="vi" />}>
               <Route path="/vehicles/vi" element={<VehicleViPage />} />
-            </Route>
-            <Route element={<RequireGatepassAccess role="security" />}>
-              <Route path="/gatepass/security" element={<GatePassSecurityPage />} />
-            </Route>
-            <Route element={<RequireGatepassAccess role="department" />}>
-              <Route path="/gatepass/department" element={<GatePassDepartmentPage />} />
-            </Route>
-            <Route element={<RequireGatepassAccess role="reports" />}>
-              <Route path="/gatepass/reports" element={<GatePassReportsPage />} />
             </Route>
             <Route element={<RequireHelpdeskAccess role="requester" />}>
               <Route path="/helpdesk/my" element={<HelpdeskUserPage />} />

@@ -51,23 +51,6 @@ const HELPDESK_ROLE_OPTIONS = [
     desc: 'Can view all tickets, assign tickets to employees, and close/reopen.'
   }
 ];
-const GATEPASS_ROLE_OPTIONS = [
-  {
-    key: 'security',
-    title: 'Module 1: Security Gate Desk',
-    desc: 'Issue visitor passes with photo + QR and handle gate checkout & helmet return.'
-  },
-  {
-    key: 'department',
-    title: 'Module 2: Department Visitor Desk',
-    desc: 'View visitors assigned to your department and mark VISITED / NOT_VISITED.'
-  },
-  {
-    key: 'reports',
-    title: 'Module 3: Gatepass Reports & Analytics',
-    desc: 'View company-wide visitor logs, department breakdown, and export PDF reports.'
-  }
-];
 const VEHICLE_ROLE_OPTIONS = [
   {
     key: 'user',
@@ -128,7 +111,6 @@ export function AdminPermissionsPage() {
   const [canAccessWorkplace, setCanAccessWorkplace] = useState(true);
   const [workplaceSections, setWorkplaceSections] = useState([]);
   const [vehicleRoles, setVehicleRoles] = useState([]);
-  const [gatepassRoles, setGatepassRoles] = useState([]);
   const [helpdeskRoles, setHelpdeskRoles] = useState([]);
 
   const [loadingMatrix, setLoadingMatrix] = useState(true);
@@ -173,7 +155,6 @@ export function AdminPermissionsPage() {
           : ['tickets', 'circulars', 'directory', 'holidays', 'meetings', 'vehicles', 'access', 'suggestions']
       );
       setVehicleRoles(Array.isArray(data.vehicleRoles) ? data.vehicleRoles : ['user']);
-      setGatepassRoles(Array.isArray(data.gatepassRoles) ? data.gatepassRoles : []);
       setHelpdeskRoles(Array.isArray(data.helpdeskRoles) ? data.helpdeskRoles : ['requester']);
     } catch {
       setUserPermissions([]);
@@ -182,7 +163,6 @@ export function AdminPermissionsPage() {
       setCanAccessWorkplace(false);
       setWorkplaceSections([]);
       setVehicleRoles([]);
-      setGatepassRoles([]);
       setHelpdeskRoles([]);
     } finally {
       setLoadingUserPerms(false);
@@ -240,12 +220,6 @@ export function AdminPermissionsPage() {
     );
   };
 
-  const handleToggleGatepassRole = (roleKey) => {
-    setGatepassRoles((prev) =>
-      prev.includes(roleKey) ? prev.filter((r) => r !== roleKey) : [...prev, roleKey]
-    );
-  };
-
   const handleToggleHelpdeskRole = (roleKey) => {
     setHelpdeskRoles((prev) =>
       prev.includes(roleKey) ? prev.filter((r) => r !== roleKey) : [...prev, roleKey]
@@ -259,7 +233,6 @@ export function AdminPermissionsPage() {
     setCanAccessWorkplace(true);
     setWorkplaceSections(WORKPLACE_SECTION_OPTIONS.map((o) => o.key));
     setVehicleRoles(['user', 'gma', 'vi']);
-    setGatepassRoles(['security', 'department', 'reports']);
     setHelpdeskRoles(['requester', 'technician', 'coordinator']);
   };
 
@@ -270,7 +243,6 @@ export function AdminPermissionsPage() {
     setCanAccessWorkplace(false);
     setWorkplaceSections([]);
     setVehicleRoles([]);
-    setGatepassRoles([]);
     setHelpdeskRoles([]);
   };
 
@@ -283,7 +255,6 @@ export function AdminPermissionsPage() {
         canAccessTools,
         feedbackModuleAccess,
         vehicleRoles,
-        gatepassRoles,
         helpdeskRoles,
         canAccessWorkplace,
         workplaceSections
@@ -544,36 +515,6 @@ export function AdminPermissionsPage() {
                 })}
               </div>
             </div>
-            {/* Gatepass System 3-Module Roles */}
-            <div className="p-4 rounded-2xl bg-sky-50/30 border border-sky-200/80 space-y-3">
-              <div className="flex items-center gap-2">
-                <ShieldCheck className="w-4 h-4 text-sky-700" />
-                <p className="text-xs font-bold text-sky-950">Gatepass &amp; Visitor System: Separate Module Access</p>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                {GATEPASS_ROLE_OPTIONS.map((gp) => {
-                  const enabled = gatepassRoles.includes(gp.key);
-                  return (
-                    <div
-                      key={gp.key}
-                      onClick={() => handleToggleGatepassRole(gp.key)}
-                      className={`p-3.5 rounded-xl border cursor-pointer transition-all flex items-start justify-between gap-3 select-none ${
-                        enabled ? 'bg-white border-sky-400 shadow-soft-sm' : 'bg-surface-50/80 border-surface-200 hover:bg-white'
-                      }`}
-                    >
-                      <div>
-                        <p className="text-xs font-bold text-surface-900">{gp.title}</p>
-                        <p className="text-[11px] text-surface-500 mt-0.5">{gp.desc}</p>
-                      </div>
-                      <div className={`w-5 h-5 rounded-lg border flex items-center justify-center shrink-0 mt-0.5 ${enabled ? 'bg-sky-600 border-sky-600 text-white' : 'bg-white border-surface-300'}`}>
-                        {enabled && <Check className="w-3.5 h-3.5 stroke-[3]" />}
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-
             {/* IT Helpdesk 3-Module Roles */}
             <div className="p-4 rounded-2xl bg-indigo-50/30 border border-indigo-200/80 space-y-3">
               <div className="flex items-center gap-2">
