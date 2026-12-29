@@ -171,33 +171,218 @@ module.exports = function createWorkplaceRoutes(deps) {
   // ==========================================
   // 2. IT HELPDESK TICKETS
   // ==========================================
+  async function pushTicketNotification(userId, title, message) {
+    try {
+      const mongoDb = db && db.getDb ? await db.getDb() : null;
+      if (mongoDb) {
+        await mongoDb.collection('notifications').insertOne({
+          id: `notif-${uuidv4().slice(0, 8)}`,
+          userId: String(userId),
+          title,
+          message,
+          type: 'info',
+          read: false,
+          createdAt: new Date().toISOString()
+        });
+      }
+    } catch {}
+  }
+
+  router.get('/employees', requireAdmin, async (req, res) => {
+    const users = await readJsonFile(USERS_FILE, []);
+    const employees = users
+      .filter((u) => u.isActive !== false)
+      .map((u) => ({
+        id: u.id,
+        username: u.username,
+        displayName: u.displayName || u.username,
+        department: u.department || 'General',
+        role: u.role || 'user'
+      }))
+      .sort((a, b) => a.displayName.localeCompare(b.displayName));
+    res.json({ employees });
+  });
+
   router.get('/tickets', requireSection('tickets'), async (req, res) => {
-    const list = await readJsonFile(FILES.tickets, []);
+    let list = await readJsonFile(FILES.tickets, []);
     const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
-    res.json({ tickets: isAdminUser ? list : list.filter((t) => t.userId === req.user.id) });
+    if (!isAdminUser) {
+      list = list.filter((t) =>
+        String(t.userId) === String(req.user.id) ||
+        String(t.assignment?.assignedToId || '') === String(req.user.id)
+      );
+    }
+    const { status, priority, category, assignedTo } = req.query || {};
+    if (status && status !== 'all') list = list.filter((t) => t.status === status);
+    if (priority && priority !== 'all') list = list.filter((t) => t.priority === priority);
+    if (category && category !== 'all') list = list.filter((t) => t.category === category);
+    if (assignedTo && assignedTo !== 'all') {
+      list = list.filter((t) => String(t.assignment?.assignedToId || '') === String(assignedTo));
+    }
+    res.json({ tickets: list });
   });
 
   router.post('/tickets', requireSection('tickets'), async (req, res) => {
-    const { subject, category = 'Portal Access', priority = 'Medium', description = '' } = req.body || {};
-    if (!subject) return res.status(400).json({ error: 'Subject is required' });
+    const { subject, category = 'Portal Access', priority = 'Medium', description = '', assetTag = '' } = req.body || {};
+    if (!subject || !String(subject).trim()) return res.status(400).json({ error: 'Subject is required' });
     const list = await readJsonFile(FILES.tickets, []);
+    const now = new Date().toISOString();
+    const creatorName = req.user.displayName || req.user.username;
     const ticket = {
       id: `TKT-${String(list.length + 101)}`,
       userId: req.user.id,
       username: req.user.username,
-      displayName: req.user.displayName || req.user.username,
+      displayName: creatorName,
       department: req.user.department || 'General',
+      createdBy: {
+        userId: req.user.id,
+        username: req.user.username,
+        displayName: creatorName,
+        department: req.user.department || 'General',
+        role: req.user.role || 'user'
+      },
       subject: String(subject).trim(),
       category,
       priority,
       description: String(description).trim(),
+      assetTag: String(assetTag || '').trim() || null,
       status: 'OPEN',
-      createdAt: new Date().toISOString(),
-      updatedAt: new Date().toISOString()
+      assignment: null,
+      resolution: null,
+      resolutionNote: '',
+      history: [
+        { action: 'CREATED', by: creatorName, at: now, note: 'Ticket raised' }
+      ],
+      createdAt: now,
+      updatedAt: now
     };
     list.unshift(ticket);
     await writeJsonFileAtomic(FILES.tickets, list);
+
+    await logSecurityEvent({
+      eventType: 'TICKET_CREATED',
+      severity: 'INFO',
+      userId: req.user.id,
+      result: 'SUCCESS',
+      details: { ticketId: ticket.id, subject: ticket.subject, priority: ticket.priority }
+    }).catch(() => {});
+
     res.status(201).json({ success: true, ticket });
+  });
+
+  router.patch('/tickets/:id/assign', requireAdmin, async (req, res) => {
+    const { assignedToId, note = '' } = req.body || {};
+    if (!assignedToId) return res.status(400).json({ error: 'assignedToId is required' });
+
+    const users = await readJsonFile(USERS_FILE, []);
+    const assignee = users.find((u) => String(u.id) === String(assignedToId) && u.isActive !== false);
+    if (!assignee) return res.status(404).json({ error: 'Selected employee not found or inactive' });
+
+    const list = await readJsonFile(FILES.tickets, []);
+    const ticket = list.find((t) => t.id === req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+
+    const now = new Date().toISOString();
+    const adminName = req.user.displayName || req.user.username;
+    const assigneeName = assignee.displayName || assignee.username;
+
+    ticket.assignment = {
+      assignedToId: assignee.id,
+      assignedToUsername: assignee.username,
+      assignedToName: assigneeName,
+      assignedBy: adminName,
+      assignedAt: now
+    };
+    ticket.status = 'ASSIGNED';
+    ticket.updatedAt = now;
+    if (!Array.isArray(ticket.history)) ticket.history = [];
+    ticket.history.push({
+      action: 'ASSIGNED',
+      by: adminName,
+      at: now,
+      note: note ? `Assigned to ${assigneeName}: ${String(note).trim()}` : `Assigned to ${assigneeName}`
+    });
+
+    await writeJsonFileAtomic(FILES.tickets, list);
+    await pushTicketNotification(
+      assignee.id,
+      `IT Ticket Assigned: ${ticket.id}`,
+      `${adminName} assigned "${ticket.subject}" (${ticket.priority}) to you.`
+    );
+
+    await logSecurityEvent({
+      eventType: 'TICKET_ASSIGNED',
+      severity: 'INFO',
+      userId: req.user.id,
+      targetUserId: assignee.id,
+      result: 'SUCCESS',
+      details: { ticketId: ticket.id, assignedTo: assigneeName }
+    }).catch(() => {});
+
+    res.json({ success: true, ticket });
+  });
+
+  router.patch('/tickets/:id/status', requireSection('tickets'), async (req, res) => {
+    const { status, resolutionNote = '' } = req.body || {};
+    const allowed = ['OPEN', 'ASSIGNED', 'IN_PROGRESS', 'RESOLVED', 'CLOSED'];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: 'Invalid ticket status' });
+    }
+
+    const list = await readJsonFile(FILES.tickets, []);
+    const ticket = list.find((t) => t.id === req.params.id);
+    if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+
+    const isAdminUser = req.user.role === 'admin' || req.user.role === 'superadmin';
+    const isAssignee = String(ticket.assignment?.assignedToId || '') === String(req.user.id);
+    if (!isAdminUser && !isAssignee) {
+      return res.status(403).json({ error: 'Only Admin or the assigned employee can update this ticket status.' });
+    }
+    if (!isAdminUser && !['IN_PROGRESS', 'RESOLVED'].includes(status)) {
+      return res.status(403).json({ error: 'Only Admin can close or reopen tickets.' });
+    }
+
+    const now = new Date().toISOString();
+    const actorName = req.user.displayName || req.user.username;
+    const cleanNote = String(resolutionNote || '').trim();
+
+    ticket.status = status;
+    if (cleanNote) ticket.resolutionNote = cleanNote;
+    if (status === 'RESOLVED') {
+      ticket.resolution = {
+        resolvedBy: actorName,
+        resolvedAt: now,
+        resolutionNote: cleanNote || ticket.resolutionNote || ''
+      };
+    }
+    ticket.updatedAt = now;
+    if (!Array.isArray(ticket.history)) ticket.history = [];
+    ticket.history.push({
+      action: status,
+      by: actorName,
+      at: now,
+      note: cleanNote || `Status changed to ${status}`
+    });
+
+    await writeJsonFileAtomic(FILES.tickets, list);
+
+    if (status === 'RESOLVED' && ticket.userId && String(ticket.userId) !== String(req.user.id)) {
+      await pushTicketNotification(
+        ticket.userId,
+        `IT Ticket Resolved: ${ticket.id}`,
+        `"${ticket.subject}" was marked RESOLVED by ${actorName}.`
+      );
+    }
+
+    await logSecurityEvent({
+      eventType: status === 'RESOLVED' ? 'TICKET_RESOLVED' : 'TICKET_STATUS_UPDATED',
+      severity: 'INFO',
+      userId: req.user.id,
+      result: 'SUCCESS',
+      details: { ticketId: ticket.id, status }
+    }).catch(() => {});
+
+    res.json({ success: true, ticket });
   });
 
   router.patch('/tickets/:id', requireAdmin, async (req, res) => {
@@ -205,9 +390,24 @@ module.exports = function createWorkplaceRoutes(deps) {
     const list = await readJsonFile(FILES.tickets, []);
     const ticket = list.find((t) => t.id === req.params.id);
     if (!ticket) return res.status(404).json({ error: 'Ticket not found' });
+    const now = new Date().toISOString();
     if (status) ticket.status = status;
     if (resolutionNote !== undefined) ticket.resolutionNote = String(resolutionNote).trim();
-    ticket.updatedAt = new Date().toISOString();
+    if (status === 'RESOLVED') {
+      ticket.resolution = {
+        resolvedBy: req.user.displayName || req.user.username,
+        resolvedAt: now,
+        resolutionNote: ticket.resolutionNote || ''
+      };
+    }
+    ticket.updatedAt = now;
+    if (!Array.isArray(ticket.history)) ticket.history = [];
+    ticket.history.push({
+      action: status || 'UPDATED',
+      by: req.user.displayName || req.user.username,
+      at: now,
+      note: ticket.resolutionNote || `Status updated to ${ticket.status}`
+    });
     await writeJsonFileAtomic(FILES.tickets, list);
     res.json({ success: true, ticket });
   });

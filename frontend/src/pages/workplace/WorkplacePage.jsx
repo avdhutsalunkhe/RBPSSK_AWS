@@ -55,7 +55,9 @@ export function WorkplacePage() {
   const [suggestions, setSuggestions] = useState([]);
 
   // Quick form states
-  const [ticketForm, setTicketForm] = useState({ subject: '', category: 'Portal Access', priority: 'Medium', description: '' });
+  const [ticketForm, setTicketForm] = useState({ subject: '', category: 'Portal Access', priority: 'Medium', assetTag: '', description: '' });
+  const [resolvingTicketId, setResolvingTicketId] = useState(null);
+  const [resolutionText, setResolutionText] = useState('');
   const [meetingForm, setMeetingForm] = useState({ room: 'Main Boardroom', date: '', startTime: '10:00', endTime: '11:00', purpose: '' });
   const [vehicleForm, setVehicleForm] = useState({ date: '', destination: '', purpose: '', passengers: 1 });
   const [suggestionForm, setSuggestionForm] = useState({ category: 'General', message: '', anonymous: false });
@@ -149,7 +151,7 @@ export function WorkplacePage() {
               e.preventDefault();
               try {
                 await api.post('/api/workplace/tickets', ticketForm);
-                setTicketForm({ subject: '', category: 'Portal Access', priority: 'Medium', description: '' });
+                setTicketForm({ subject: '', category: 'Portal Access', priority: 'Medium', assetTag: '', description: '' });
                 showToast('IT Ticket raised!', 'success');
                 loadTabData('tickets');
               } catch (err) {
@@ -167,7 +169,7 @@ export function WorkplacePage() {
               placeholder="Issue subject (e.g. Cannot access eProcurement)"
               className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
             />
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <select
                 value={ticketForm.category}
                 onChange={(e) => setTicketForm((p) => ({ ...p, category: e.target.value }))}
@@ -177,6 +179,7 @@ export function WorkplacePage() {
                 <option>Hardware / Printer</option>
                 <option>Network / VPN</option>
                 <option>Email / Password</option>
+                <option>Software / ERP</option>
               </select>
               <select
                 value={ticketForm.priority}
@@ -186,7 +189,15 @@ export function WorkplacePage() {
                 <option>Low</option>
                 <option>Medium</option>
                 <option>High</option>
+                <option>Critical</option>
               </select>
+              <input
+                type="text"
+                value={ticketForm.assetTag}
+                onChange={(e) => setTicketForm((p) => ({ ...p, assetTag: e.target.value }))}
+                placeholder="Asset Tag (optional)"
+                className="px-3 py-2 rounded-xl border border-surface-200 text-xs"
+              />
             </div>
             <textarea
               rows={3}
@@ -198,22 +209,118 @@ export function WorkplacePage() {
             <Button type="submit" size="sm">Submit Ticket</Button>
           </form>
 
-          <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-3">
-            <h3 className="text-sm font-bold text-surface-900">Recent Tickets ({tickets.length})</h3>
-            <div className="space-y-2.5 max-h-96 overflow-y-auto">
-              {tickets.length === 0 ? (
-                <p className="text-xs text-surface-400">No tickets raised yet.</p>
-              ) : (
-                tickets.map((t) => (
-                  <div key={t.id} className="p-3 rounded-xl bg-surface-50 border border-surface-200 text-xs space-y-1">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <span className="font-bold text-surface-900">{t.id}: {t.subject}</span>
-                      <span className="px-2 py-0.5 rounded-full text-[0.65rem] font-bold bg-indigo-100 text-indigo-800">{t.status}</span>
-                    </div>
-                    <p className="text-surface-600">{t.description || t.category}</p>
-                  </div>
-                ))
-              )}
+          <div className="space-y-4">
+            {/* Assigned to Me */}
+            {tickets.some((t) => String(t.assignment?.assignedToId || '') === String(user?.id)) && (
+              <div className="bg-white rounded-3xl p-6 border border-sky-200/80 shadow-card space-y-3">
+                <h3 className="text-sm font-bold text-sky-950">
+                  Assigned to Me ({tickets.filter((t) => String(t.assignment?.assignedToId || '') === String(user?.id)).length})
+                </h3>
+                <div className="space-y-2.5 max-h-80 overflow-y-auto">
+                  {tickets
+                    .filter((t) => String(t.assignment?.assignedToId || '') === String(user?.id))
+                    .map((t) => (
+                      <div key={t.id} className="p-3.5 rounded-xl bg-sky-50/40 border border-sky-200 text-xs space-y-2">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-surface-900">{t.id}: {t.subject} ({t.priority})</span>
+                          <span className="px-2 py-0.5 rounded-full text-[0.65rem] font-bold bg-sky-100 text-sky-800">{t.status}</span>
+                        </div>
+                        <p className="text-surface-600">
+                          Raised by {t.displayName} ({t.department}) · {t.description || t.category}
+                        </p>
+                        {t.status !== 'RESOLVED' && t.status !== 'CLOSED' && (
+                          <div className="flex flex-wrap items-center gap-2 pt-1">
+                            {t.status === 'ASSIGNED' && (
+                              <button
+                                type="button"
+                                onClick={async () => {
+                                  await api.patch(`/api/workplace/tickets/${t.id}/status`, { status: 'IN_PROGRESS' });
+                                  showToast(`Started work on ${t.id}`, 'success');
+                                  loadTabData('tickets');
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-amber-600 text-white font-semibold"
+                              >
+                                Start Work
+                              </button>
+                            )}
+                            {resolvingTicketId === t.id ? (
+                              <div className="flex flex-wrap items-center gap-2 w-full">
+                                <input
+                                  type="text"
+                                  value={resolutionText}
+                                  onChange={(e) => setResolutionText(e.target.value)}
+                                  placeholder="Resolution note..."
+                                  className="flex-1 min-w-[10rem] px-2.5 py-1 rounded-lg border border-surface-200 text-xs"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={async () => {
+                                    await api.patch(`/api/workplace/tickets/${t.id}/status`, {
+                                      status: 'RESOLVED',
+                                      resolutionNote: resolutionText
+                                    });
+                                    setResolvingTicketId(null);
+                                    setResolutionText('');
+                                    showToast(`Ticket ${t.id} resolved`, 'success');
+                                    loadTabData('tickets');
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+                                >
+                                  Confirm Resolve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => { setResolvingTicketId(null); setResolutionText(''); }}
+                                  className="px-2 py-1 rounded-lg bg-surface-200 text-surface-700 font-semibold"
+                                >
+                                  Cancel
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => { setResolvingTicketId(t.id); setResolutionText(''); }}
+                                className="px-2.5 py-1 rounded-lg bg-emerald-600 text-white font-semibold"
+                              >
+                                Mark Resolved
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                </div>
+              </div>
+            )}
+
+            {/* My Raised Tickets */}
+            <div className="bg-white rounded-3xl p-6 border border-surface-200/80 shadow-card space-y-3">
+              <h3 className="text-sm font-bold text-surface-900">
+                My Raised Tickets ({tickets.filter((t) => String(t.userId) === String(user?.id)).length})
+              </h3>
+              <div className="space-y-2.5 max-h-96 overflow-y-auto">
+                {tickets.filter((t) => String(t.userId) === String(user?.id)).length === 0 ? (
+                  <p className="text-xs text-surface-400">No tickets raised yet.</p>
+                ) : (
+                  tickets
+                    .filter((t) => String(t.userId) === String(user?.id))
+                    .map((t) => (
+                      <div key={t.id} className="p-3 rounded-xl bg-surface-50 border border-surface-200 text-xs space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="font-bold text-surface-900">{t.id}: {t.subject}</span>
+                          <span className="px-2 py-0.5 rounded-full text-[0.65rem] font-bold bg-indigo-100 text-indigo-800">{t.status}</span>
+                        </div>
+                        <p className="text-surface-600">{t.description || t.category}</p>
+                        {t.assignment?.assignedToName && (
+                          <p className="text-[11px] font-semibold text-sky-700">Assigned to: {t.assignment.assignedToName}</p>
+                        )}
+                        {t.resolutionNote && (
+                          <p className="text-[11px] font-semibold text-emerald-700">Resolution: {t.resolutionNote}</p>
+                        )}
+                      </div>
+                    ))
+                )}
+              </div>
             </div>
           </div>
         </div>
