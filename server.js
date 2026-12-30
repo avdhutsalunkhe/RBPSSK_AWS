@@ -743,8 +743,13 @@ app.use((req, res, next) => {
     return next();
   }
 
-  // Exempt unauthenticated login, public csrf fetch, and extension endpoints
-  if (req.path === '/api/auth/login' || req.path === '/api/auth/csrf-token' || req.path.startsWith('/api/extension/')) {
+  // Exempt unauthenticated login, public csrf fetch, extension endpoints, and external meter reading endpoints
+  if (
+    req.path === '/api/auth/login' ||
+    req.path === '/api/auth/csrf-token' ||
+    req.path.startsWith('/api/extension/') ||
+    /^\/api\/vehicles\/requests\/[^/]+\/(start-trip|end-trip)$/.test(req.path)
+  ) {
     return next();
   }
 

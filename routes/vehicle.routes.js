@@ -177,15 +177,158 @@ module.exports = function createVehicleRoutes(deps) {
     }
   });
 
-  router.use(requireAuth);
-
-  // Serve uploaded odometer / bill photos (authenticated)
+  // Serve uploaded odometer / bill photos (cross-origin allowed for external Meter UI)
   router.get('/photos/:filename', (req, res) => {
     const safeName = path.basename(req.params.filename || '');
     const fullPath = path.join(VEHICLE_UPLOADS_DIR, safeName);
     if (!fs.existsSync(fullPath)) return res.status(404).json({ error: 'Photo not found' });
+    res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
     res.sendFile(path.resolve(fullPath));
   });
+
+  // ==========================================
+  // SECURITY GATE: VEHICLE METER READING (NO LOGIN REQUIRED)
+  // ==========================================
+  router.get('/requests/security-queue', async (req, res) => {
+    await migrateLegacyVehiclesIfNeeded();
+    const mongoDb = await getMongo();
+    const statuses = ['APPROVED', 'IN_PROGRESS', 'COMPLETED'];
+    let list = [];
+    if (mongoDb) {
+      list = await mongoDb.collection('vehicle_requests')
+        .find({ status: { $in: statuses } })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .toArray();
+    } else {
+      const all = await readJsonFile(REQUESTS_FILE, []);
+      list = all.filter((r) => statuses.includes(r.status));
+    }
+    res.json({ requests: list.map((r) => ({ ...r, _id: toIdStr(r._id) })) });
+  });
+
+  router.patch('/requests/:id/start-trip', photoUpload.single('startMeterPhoto'), async (req, res) => {
+    const { vehicleId, driverId, startMeterReading, outTime } = req.body || {};
+    const meterNum = Number(startMeterReading);
+    if (startMeterReading === undefined || startMeterReading === '' || Number.isNaN(meterNum) || meterNum < 0) {
+      return res.status(400).json({ error: 'Valid Start Meter Reading is required.' });
+    }
+
+    const mongoDb = await getMongo();
+    const now = new Date();
+    let vehicleDoc = null;
+    let driverDoc = null;
+    const actorName = req.user?.displayName || req.user?.username || 'Security Gate';
+
+    if (mongoDb) {
+      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
+      if (!existing) return res.status(404).json({ error: 'Request not found' });
+      if (existing.status !== 'APPROVED') return res.status(400).json({ error: 'Trip must be APPROVED before starting journey.' });
+
+      const resolvedVehicleId = vehicleId || existing.dispatch?.vehicleId;
+      const resolvedDriverId = driverId || existing.dispatch?.driverId;
+      if (!resolvedVehicleId || !resolvedDriverId) {
+        return res.status(400).json({ error: 'Vehicle and Driver must be assigned before starting journey.' });
+      }
+
+      vehicleDoc = await mongoDb.collection('vehicle_masters').findOne(idQuery(resolvedVehicleId));
+      driverDoc = await mongoDb.collection('driver_masters').findOne(idQuery(resolvedDriverId));
+      if (!vehicleDoc || !driverDoc) return res.status(404).json({ error: 'Selected vehicle or driver not found.' });
+
+      const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
+
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
+        $set: {
+          status: 'IN_PROGRESS',
+          'dispatch.vehicleId': toIdStr(vehicleDoc._id),
+          'dispatch.vehicleNo': vehicleDoc.vehicleNo,
+          'dispatch.vehicleModel': vehicleDoc.typeModel,
+          'dispatch.sittingCapacity': vehicleDoc.sittingCapacity,
+          'dispatch.driverId': toIdStr(driverDoc._id),
+          'dispatch.driverName': driverDoc.driverName,
+          'dispatch.driverPhone': driverDoc.phoneNumber,
+          'dispatch.outTime': outTime || now.toISOString(),
+          'dispatch.startMeterReading': meterNum,
+          'dispatch.startMeterPhoto': photoUrl,
+          'dispatch.startMeterLoggedBy': actorName,
+          updatedAt: now
+        }
+      });
+
+      await mongoDb.collection('vehicle_masters').updateOne(idQuery(resolvedVehicleId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+      await mongoDb.collection('driver_masters').updateOne(idQuery(resolvedDriverId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+    }
+
+    await logSecurityEvent({
+      eventType: 'VEHICLE_TRIP_STARTED',
+      severity: 'INFO',
+      userId: req.user?.id || 'security-gate',
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+      result: 'SUCCESS',
+      details: { requestId: req.params.id, vehicleNo: vehicleDoc?.vehicleNo, startMeterReading: meterNum, loggedBy: actorName }
+    }).catch(() => {});
+
+    res.json({ success: true, status: 'IN_PROGRESS' });
+  });
+
+  router.patch('/requests/:id/end-trip', photoUpload.single('endMeterPhoto'), async (req, res) => {
+    const { endMeterReading, inTime } = req.body || {};
+    const endMeter = Number(endMeterReading);
+    if (endMeterReading === undefined || endMeterReading === '' || Number.isNaN(endMeter) || endMeter < 0) {
+      return res.status(400).json({ error: 'Valid End Meter Reading is required.' });
+    }
+
+    const mongoDb = await getMongo();
+    const now = new Date();
+    let totalDistanceKm = 0;
+    const actorName = req.user?.displayName || req.user?.username || 'Security Gate';
+
+    if (mongoDb) {
+      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
+      if (!existing) return res.status(404).json({ error: 'Request not found' });
+      if (existing.status !== 'IN_PROGRESS') return res.status(400).json({ error: 'Trip must be IN_PROGRESS to complete.' });
+
+      const startMeter = Number(existing.dispatch?.startMeterReading || 0);
+      if (endMeter < startMeter) {
+        return res.status(400).json({ error: `End meter (${endMeter}) cannot be less than Start meter (${startMeter}).` });
+      }
+      totalDistanceKm = Number((endMeter - startMeter).toFixed(2));
+      const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
+
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
+        $set: {
+          status: 'COMPLETED',
+          'dispatch.inTime': inTime || now.toISOString(),
+          'dispatch.endMeterReading': endMeter,
+          'dispatch.endMeterPhoto': photoUrl,
+          'dispatch.endMeterLoggedBy': actorName,
+          'dispatch.totalDistanceKm': totalDistanceKm,
+          updatedAt: now
+        }
+      });
+
+      if (existing.dispatch?.vehicleId) {
+        await mongoDb.collection('vehicle_masters').updateOne(idQuery(existing.dispatch.vehicleId), { $set: { status: 'AVAILABLE', updatedAt: now } });
+      }
+      if (existing.dispatch?.driverId) {
+        await mongoDb.collection('driver_masters').updateOne(idQuery(existing.dispatch.driverId), { $set: { status: 'AVAILABLE', updatedAt: now } });
+      }
+    }
+
+    await logSecurityEvent({
+      eventType: 'VEHICLE_TRIP_COMPLETED',
+      severity: 'INFO',
+      userId: req.user?.id || 'security-gate',
+      ip: req.ip,
+      userAgent: req.get('user-agent'),
+      result: 'SUCCESS',
+      details: { requestId: req.params.id, endMeterReading: endMeter, totalDistanceKm, loggedBy: actorName }
+    }).catch(() => {});
+
+    res.json({ success: true, status: 'COMPLETED', totalDistanceKm });
+  });
+
+  router.use(requireAuth);
 
   // ==========================================
   // MODULE 1: USER BOOKING
@@ -456,146 +599,6 @@ module.exports = function createVehicleRoutes(deps) {
       await writeJsonFileAtomic(REQUESTS_FILE, list);
     }
     res.json({ success: true, status: nextStatus });
-  });
-
-  // ==========================================
-  // SECURITY GATE: VEHICLE METER READING QUEUE
-  // ==========================================
-  router.get('/requests/security-queue', requireSecurityOrVi, async (req, res) => {
-    await migrateLegacyVehiclesIfNeeded();
-    const mongoDb = await getMongo();
-    const statuses = ['APPROVED', 'IN_PROGRESS', 'COMPLETED'];
-    let list = [];
-    if (mongoDb) {
-      list = await mongoDb.collection('vehicle_requests')
-        .find({ status: { $in: statuses } })
-        .sort({ updatedAt: -1, createdAt: -1 })
-        .toArray();
-    } else {
-      const all = await readJsonFile(REQUESTS_FILE, []);
-      list = all.filter((r) => statuses.includes(r.status));
-    }
-    res.json({ requests: list.map((r) => ({ ...r, _id: toIdStr(r._id) })) });
-  });
-
-  router.patch('/requests/:id/start-trip', requireSecurityOrVi, photoUpload.single('startMeterPhoto'), async (req, res) => {
-    const { vehicleId, driverId, startMeterReading, outTime } = req.body || {};
-    const meterNum = Number(startMeterReading);
-    if (startMeterReading === undefined || startMeterReading === '' || Number.isNaN(meterNum) || meterNum < 0) {
-      return res.status(400).json({ error: 'Valid Start Meter Reading is required.' });
-    }
-
-    const mongoDb = await getMongo();
-    const now = new Date();
-    let vehicleDoc = null;
-    let driverDoc = null;
-
-    if (mongoDb) {
-      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
-      if (!existing) return res.status(404).json({ error: 'Request not found' });
-      if (existing.status !== 'APPROVED') return res.status(400).json({ error: 'Trip must be APPROVED before starting journey.' });
-
-      const resolvedVehicleId = vehicleId || existing.dispatch?.vehicleId;
-      const resolvedDriverId = driverId || existing.dispatch?.driverId;
-      if (!resolvedVehicleId || !resolvedDriverId) {
-        return res.status(400).json({ error: 'Vehicle and Driver must be assigned before starting journey.' });
-      }
-
-      vehicleDoc = await mongoDb.collection('vehicle_masters').findOne(idQuery(resolvedVehicleId));
-      driverDoc = await mongoDb.collection('driver_masters').findOne(idQuery(resolvedDriverId));
-      if (!vehicleDoc || !driverDoc) return res.status(404).json({ error: 'Selected vehicle or driver not found.' });
-
-      const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
-
-      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
-        $set: {
-          status: 'IN_PROGRESS',
-          'dispatch.vehicleId': toIdStr(vehicleDoc._id),
-          'dispatch.vehicleNo': vehicleDoc.vehicleNo,
-          'dispatch.vehicleModel': vehicleDoc.typeModel,
-          'dispatch.sittingCapacity': vehicleDoc.sittingCapacity,
-          'dispatch.driverId': toIdStr(driverDoc._id),
-          'dispatch.driverName': driverDoc.driverName,
-          'dispatch.driverPhone': driverDoc.phoneNumber,
-          'dispatch.outTime': outTime || now.toISOString(),
-          'dispatch.startMeterReading': meterNum,
-          'dispatch.startMeterPhoto': photoUrl,
-          'dispatch.startMeterLoggedBy': req.user.displayName || req.user.username,
-          updatedAt: now
-        }
-      });
-
-      await mongoDb.collection('vehicle_masters').updateOne(idQuery(resolvedVehicleId), { $set: { status: 'ON_TRIP', updatedAt: now } });
-      await mongoDb.collection('driver_masters').updateOne(idQuery(resolvedDriverId), { $set: { status: 'ON_TRIP', updatedAt: now } });
-    }
-
-    await logSecurityEvent({
-      eventType: 'VEHICLE_TRIP_STARTED',
-      severity: 'INFO',
-      userId: req.user.id,
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
-      result: 'SUCCESS',
-      details: { requestId: req.params.id, vehicleNo: vehicleDoc?.vehicleNo, startMeterReading: meterNum }
-    }).catch(() => {});
-
-    res.json({ success: true, status: 'IN_PROGRESS' });
-  });
-
-  router.patch('/requests/:id/end-trip', requireSecurityOrVi, photoUpload.single('endMeterPhoto'), async (req, res) => {
-    const { endMeterReading, inTime } = req.body || {};
-    const endMeter = Number(endMeterReading);
-    if (endMeterReading === undefined || endMeterReading === '' || Number.isNaN(endMeter) || endMeter < 0) {
-      return res.status(400).json({ error: 'Valid End Meter Reading is required.' });
-    }
-
-    const mongoDb = await getMongo();
-    const now = new Date();
-    let totalDistanceKm = 0;
-
-    if (mongoDb) {
-      const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
-      if (!existing) return res.status(404).json({ error: 'Request not found' });
-      if (existing.status !== 'IN_PROGRESS') return res.status(400).json({ error: 'Trip must be IN_PROGRESS to complete.' });
-
-      const startMeter = Number(existing.dispatch?.startMeterReading || 0);
-      if (endMeter < startMeter) {
-        return res.status(400).json({ error: `End meter (${endMeter}) cannot be less than Start meter (${startMeter}).` });
-      }
-      totalDistanceKm = Number((endMeter - startMeter).toFixed(2));
-      const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
-
-      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
-        $set: {
-          status: 'COMPLETED',
-          'dispatch.inTime': inTime || now.toISOString(),
-          'dispatch.endMeterReading': endMeter,
-          'dispatch.endMeterPhoto': photoUrl,
-          'dispatch.endMeterLoggedBy': req.user.displayName || req.user.username,
-          'dispatch.totalDistanceKm': totalDistanceKm,
-          updatedAt: now
-        }
-      });
-
-      if (existing.dispatch?.vehicleId) {
-        await mongoDb.collection('vehicle_masters').updateOne(idQuery(existing.dispatch.vehicleId), { $set: { status: 'AVAILABLE', updatedAt: now } });
-      }
-      if (existing.dispatch?.driverId) {
-        await mongoDb.collection('driver_masters').updateOne(idQuery(existing.dispatch.driverId), { $set: { status: 'AVAILABLE', updatedAt: now } });
-      }
-    }
-
-    await logSecurityEvent({
-      eventType: 'VEHICLE_TRIP_COMPLETED',
-      severity: 'INFO',
-      userId: req.user.id,
-      ip: req.ip,
-      userAgent: req.get('user-agent'),
-      result: 'SUCCESS',
-      details: { requestId: req.params.id, endMeterReading: endMeter, totalDistanceKm }
-    }).catch(() => {});
-
-    res.json({ success: true, status: 'COMPLETED', totalDistanceKm });
   });
 
   // ==========================================
