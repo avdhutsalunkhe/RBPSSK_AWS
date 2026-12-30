@@ -1012,7 +1012,7 @@ module.exports = function createAdminRoutes(deps) {
     let canAccessTools = false;
     let feedbackModuleAccess = false;
     let vehicleRoles = ['user'];
-    let gatepassRoles = [];
+    let helpdeskRoles = ['requester'];
     let canAccessWorkplace = true;
     let workplaceSections = null;
     let canAccessCentralPortal = false;
@@ -1078,7 +1078,7 @@ module.exports = function createAdminRoutes(deps) {
         vehicleRoles = ['user', 'gma', 'vi'];
       }
 
-      let helpdeskRoles = ['requester'];
+      helpdeskRoles = ['requester'];
       if (targetUser && Array.isArray(targetUser.helpdeskRoles)) {
         helpdeskRoles = targetUser.helpdeskRoles;
       } else if (targetUser && (targetUser.username === '2668' || targetUser.role === 'superadmin' || targetUser.role === 'admin')) {
