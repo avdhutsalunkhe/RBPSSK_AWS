@@ -619,9 +619,14 @@ app.use((req, res, next) => {
   }
 
   const origin = req.headers.origin;
-  const externalOrigins = ['https://io.rajarambapu.sugarconnect.in', 'http://io.rajarambapu.sugarconnect.in'];
+  const externalOrigins = [
+    'https://io.rajarambapu.sugarconnect.in',
+    'http://io.rajarambapu.sugarconnect.in',
+    'http://192.168.1.91:8072'
+  ];
+  const isLocalLanOrigin = Boolean(origin && /^https?:\/\/(localhost|127\.0\.0\.1|192\.168\.\d+\.\d+)(:\d+)?$/i.test(origin));
   if (origin) {
-    const isAllowed = ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin) || externalOrigins.includes(origin);
+    const isAllowed = ALLOWED_ORIGINS.length === 0 || ALLOWED_ORIGINS.includes(origin) || externalOrigins.includes(origin) || isLocalLanOrigin;
     if (isAllowed) {
       res.setHeader('Access-Control-Allow-Origin', origin);
       res.setHeader('Access-Control-Allow-Credentials', 'true');
