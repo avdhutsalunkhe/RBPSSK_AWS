@@ -271,16 +271,23 @@ module.exports = function createVehicleRoutes(deps) {
     res.json({ success: true, status: 'IN_PROGRESS' });
   });
 
-  router.patch('/requests/:id/end-trip', photoUpload.single('endMeterPhoto'), async (req, res) => {
-    const { endMeterReading, inTime } = req.body || {};
+  router.patch('/requests/:id/end-trip', photoUpload.fields([{ name: 'endMeterPhoto', maxCount: 1 }, { name: 'dieselPhoto', maxCount: 1 }]), async (req, res) => {
+    const { endMeterReading, inTime, dieselLiters, dieselAmount, dieselSlipNo } = req.body || {};
     const endMeter = Number(endMeterReading);
     if (endMeterReading === undefined || endMeterReading === '' || Number.isNaN(endMeter) || endMeter < 0) {
       return res.status(400).json({ error: 'Valid End Meter Reading is required.' });
     }
 
+    const parsedDieselLiters = dieselLiters !== undefined && dieselLiters !== '' ? Number(dieselLiters) : null;
+    if (parsedDieselLiters !== null && (Number.isNaN(parsedDieselLiters) || parsedDieselLiters < 0)) {
+      return res.status(400).json({ error: 'Diesel liters must be a valid non-negative number.' });
+    }
+    const parsedDieselAmount = dieselAmount !== undefined && dieselAmount !== '' ? Number(dieselAmount) : null;
+
     const mongoDb = await getMongo();
     const now = new Date();
     let totalDistanceKm = 0;
+    let mileageKmPerLiter = null;
     const actorName = req.user?.displayName || req.user?.username || 'Security Gate';
 
     if (mongoDb) {
@@ -293,19 +300,32 @@ module.exports = function createVehicleRoutes(deps) {
         return res.status(400).json({ error: `End meter (${endMeter}) cannot be less than Start meter (${startMeter}).` });
       }
       totalDistanceKm = Number((endMeter - startMeter).toFixed(2));
-      const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
+      const endFile = req.files?.endMeterPhoto?.[0] || req.file || null;
+      const dieselFile = req.files?.dieselPhoto?.[0] || null;
+      const photoUrl = endFile ? `/api/vehicles/photos/${endFile.filename}` : null;
+      const dieselPhotoUrl = dieselFile ? `/api/vehicles/photos/${dieselFile.filename}` : (existing.dispatch?.dieselPhoto || null);
 
-      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
-        $set: {
-          status: 'COMPLETED',
-          'dispatch.inTime': inTime || now.toISOString(),
-          'dispatch.endMeterReading': endMeter,
-          'dispatch.endMeterPhoto': photoUrl,
-          'dispatch.endMeterLoggedBy': actorName,
-          'dispatch.totalDistanceKm': totalDistanceKm,
-          updatedAt: now
-        }
-      });
+      const effectiveDiesel = parsedDieselLiters !== null ? parsedDieselLiters : (existing.dispatch?.dieselLiters ?? null);
+      if (effectiveDiesel && effectiveDiesel > 0 && totalDistanceKm > 0) {
+        mileageKmPerLiter = Number((totalDistanceKm / effectiveDiesel).toFixed(2));
+      }
+
+      const updateFields = {
+        status: 'COMPLETED',
+        'dispatch.inTime': inTime || now.toISOString(),
+        'dispatch.endMeterReading': endMeter,
+        'dispatch.endMeterPhoto': photoUrl,
+        'dispatch.endMeterLoggedBy': actorName,
+        'dispatch.totalDistanceKm': totalDistanceKm,
+        'dispatch.mileageKmPerLiter': mileageKmPerLiter,
+        updatedAt: now
+      };
+      if (parsedDieselLiters !== null) updateFields['dispatch.dieselLiters'] = parsedDieselLiters;
+      if (parsedDieselAmount !== null && !Number.isNaN(parsedDieselAmount)) updateFields['dispatch.dieselAmount'] = parsedDieselAmount;
+      if (dieselSlipNo !== undefined && String(dieselSlipNo).trim()) updateFields['dispatch.dieselSlipNo'] = String(dieselSlipNo).trim();
+      if (dieselPhotoUrl) updateFields['dispatch.dieselPhoto'] = dieselPhotoUrl;
+
+      await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), { $set: updateFields });
 
       if (existing.dispatch?.vehicleId) {
         await mongoDb.collection('vehicle_masters').updateOne(idQuery(existing.dispatch.vehicleId), { $set: { status: 'AVAILABLE', updatedAt: now } });
@@ -322,10 +342,54 @@ module.exports = function createVehicleRoutes(deps) {
       ip: req.ip,
       userAgent: req.get('user-agent'),
       result: 'SUCCESS',
-      details: { requestId: req.params.id, endMeterReading: endMeter, totalDistanceKm, loggedBy: actorName }
+      details: { requestId: req.params.id, endMeterReading: endMeter, totalDistanceKm, dieselLiters: parsedDieselLiters, loggedBy: actorName }
     }).catch(() => {});
 
-    res.json({ success: true, status: 'COMPLETED', totalDistanceKm });
+    res.json({ success: true, status: 'COMPLETED', totalDistanceKm, dieselLiters: parsedDieselLiters, mileageKmPerLiter });
+  });
+
+  // Log or update diesel consumption for a trip (IN_PROGRESS or COMPLETED, no login required)
+  router.patch('/requests/:id/diesel', photoUpload.single('dieselPhoto'), async (req, res) => {
+    const { dieselLiters, dieselAmount, dieselSlipNo } = req.body || {};
+    const liters = Number(dieselLiters);
+    if (dieselLiters === undefined || dieselLiters === '' || Number.isNaN(liters) || liters < 0) {
+      return res.status(400).json({ error: 'Valid dieselLiters (>= 0) is required.' });
+    }
+    const amount = dieselAmount !== undefined && dieselAmount !== '' ? Number(dieselAmount) : null;
+    if (amount !== null && (Number.isNaN(amount) || amount < 0)) {
+      return res.status(400).json({ error: 'dieselAmount must be a non-negative number.' });
+    }
+
+    const mongoDb = await getMongo();
+    if (!mongoDb) return res.status(503).json({ error: 'Database unavailable' });
+
+    const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
+    if (!existing) return res.status(404).json({ error: 'Request not found' });
+
+    const totalDistanceKm = Number(existing.dispatch?.totalDistanceKm || 0);
+    const mileageKmPerLiter = liters > 0 && totalDistanceKm > 0
+      ? Number((totalDistanceKm / liters).toFixed(2))
+      : null;
+
+    const updateFields = {
+      'dispatch.dieselLiters': liters,
+      'dispatch.mileageKmPerLiter': mileageKmPerLiter,
+      updatedAt: new Date()
+    };
+    if (amount !== null) updateFields['dispatch.dieselAmount'] = amount;
+    if (dieselSlipNo !== undefined) updateFields['dispatch.dieselSlipNo'] = String(dieselSlipNo || '').trim() || null;
+    if (req.file) updateFields['dispatch.dieselPhoto'] = `/api/vehicles/photos/${req.file.filename}`;
+
+    await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), { $set: updateFields });
+
+    res.json({
+      success: true,
+      dieselLiters: liters,
+      dieselAmount: amount,
+      dieselSlipNo: updateFields['dispatch.dieselSlipNo'] ?? existing.dispatch?.dieselSlipNo ?? null,
+      dieselPhoto: updateFields['dispatch.dieselPhoto'] ?? existing.dispatch?.dieselPhoto ?? null,
+      mileageKmPerLiter
+    });
   });
 
   router.use(requireAuth);
@@ -398,7 +462,12 @@ module.exports = function createVehicleRoutes(deps) {
         startMeterPhoto: null,
         endMeterReading: null,
         endMeterPhoto: null,
-        totalDistanceKm: null
+        totalDistanceKm: null,
+        dieselLiters: null,
+        dieselAmount: null,
+        dieselSlipNo: null,
+        dieselPhoto: null,
+        mileageKmPerLiter: null
       },
       createdAt: new Date(),
       updatedAt: new Date()
@@ -836,8 +905,8 @@ module.exports = function createVehicleRoutes(deps) {
       48
     );
 
-    const colX = [32, 56, 126, 226, 366, 452, 524, 646, 738];
-    const headers = ['#', 'Code', 'Requester', 'Locations', 'Date / Time', 'Status', 'Vehicle / Driver', 'Meter (Start→End)', 'Dist (km)'];
+    const colX = [32, 54, 120, 210, 330, 412, 476, 588, 672, 732];
+    const headers = ['#', 'Code', 'Requester', 'Locations', 'Date / Time', 'Status', 'Vehicle / Driver', 'Meter (S→E)', 'Dist (km)', 'Diesel / Avg'];
 
     const drawHeader = (y) => {
       doc.rect(32, y, doc.page.width - 64, 20).fill('#f1f5f9');
@@ -866,6 +935,9 @@ module.exports = function createVehicleRoutes(deps) {
       const distInfo = r.dispatch?.totalDistanceKm !== null && r.dispatch?.totalDistanceKm !== undefined
         ? String(r.dispatch.totalDistanceKm)
         : '-';
+      const dieselInfo = r.dispatch?.dieselLiters !== null && r.dispatch?.dieselLiters !== undefined
+        ? `${r.dispatch.dieselLiters}L${r.dispatch.mileageKmPerLiter ? ` (${r.dispatch.mileageKmPerLiter})` : ''}`
+        : '-';
 
       const vals = [
         String(idx + 1),
@@ -876,7 +948,8 @@ module.exports = function createVehicleRoutes(deps) {
         r.status || '-',
         vehInfo,
         meterInfo,
-        distInfo
+        distInfo,
+        dieselInfo
       ];
       doc.fillColor('#1e293b');
       vals.forEach((v, i) => {

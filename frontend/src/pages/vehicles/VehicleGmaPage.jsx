@@ -125,6 +125,9 @@ export function VehicleGmaPage() {
                   {r.dispatch?.totalDistanceKm !== null && r.dispatch?.totalDistanceKm !== undefined && (
                     <p className="font-bold text-blue-700">
                       {r.dispatch.vehicleNo} · Distance: {r.dispatch.totalDistanceKm} km
+                      {r.dispatch.dieselLiters !== null && r.dispatch.dieselLiters !== undefined && (
+                        <> · Diesel: {r.dispatch.dieselLiters} L{r.dispatch.mileageKmPerLiter ? ` (${r.dispatch.mileageKmPerLiter} km/L)` : ''}</>
+                      )}
                     </p>
                   )}
                 </div>

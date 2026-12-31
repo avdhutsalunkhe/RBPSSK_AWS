@@ -208,6 +208,9 @@ export function VehicleViPage() {
                     {r.dispatch.vehicleNo} · Driver: {r.dispatch.driverName || '-'} · Start Meter: {r.dispatch.startMeterReading ?? '-'}
                     {r.dispatch.outTime && ` (${r.dispatch.outTime})`}
                     {r.dispatch.endMeterReading !== null && ` → End Meter: ${r.dispatch.endMeterReading}${r.dispatch.inTime ? ` (${r.dispatch.inTime})` : ''} (${r.dispatch.totalDistanceKm} km)`}
+                    {r.dispatch.dieselLiters !== null && r.dispatch.dieselLiters !== undefined && (
+                      <> · Diesel: {r.dispatch.dieselLiters} L{r.dispatch.mileageKmPerLiter ? ` (${r.dispatch.mileageKmPerLiter} km/L)` : ''}</>
+                    )}
                   </p>
                 )}
               </div>

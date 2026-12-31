@@ -748,7 +748,7 @@ app.use((req, res, next) => {
     req.path === '/api/auth/login' ||
     req.path === '/api/auth/csrf-token' ||
     req.path.startsWith('/api/extension/') ||
-    /^\/api\/vehicles\/requests\/[^/]+\/(start-trip|end-trip)$/.test(req.path)
+    /^\/api\/vehicles\/requests\/[^/]+\/(start-trip|end-trip|diesel)$/.test(req.path)
   ) {
     return next();
   }

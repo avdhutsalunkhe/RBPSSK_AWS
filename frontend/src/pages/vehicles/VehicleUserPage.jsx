@@ -222,7 +222,12 @@ export function VehicleUserPage() {
                         </p>
                       )}
                       {r.dispatch.totalDistanceKm !== null && r.dispatch.totalDistanceKm !== undefined && (
-                        <p className="font-bold text-emerald-700">Total Distance: {r.dispatch.totalDistanceKm} km</p>
+                        <p className="font-bold text-emerald-700">
+                          Total Distance: {r.dispatch.totalDistanceKm} km
+                          {r.dispatch.dieselLiters !== null && r.dispatch.dieselLiters !== undefined && (
+                            <> · Diesel: {r.dispatch.dieselLiters} L{r.dispatch.mileageKmPerLiter ? ` (${r.dispatch.mileageKmPerLiter} km/L)` : ''}</>
+                          )}
+                        </p>
                       )}
                     </div>
                   )}
