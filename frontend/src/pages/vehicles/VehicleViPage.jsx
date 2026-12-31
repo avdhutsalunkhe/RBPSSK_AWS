@@ -20,8 +20,24 @@ export function VehicleViPage() {
   const [endModal, setEndModal] = useState(null);
   const [endForm, setEndForm] = useState({ endMeterReading: '', inTime: '', photo: null });
 
-  const [newVehicle, setNewVehicle] = useState({ vehicleNo: '', typeModel: '', sittingCapacity: 4 });
-  const [newDriver, setNewDriver] = useState({ driverName: '', phoneNumber: '', licenseNo: '' });
+  const [newVehicle, setNewVehicle] = useState({
+    vehicleNo: '',
+    typeModel: '',
+    sittingCapacity: 4,
+    policyNumber: '',
+    policyProvider: '',
+    policyExpiryDate: '',
+    pucNumber: '',
+    pucExpiryDate: ''
+  });
+  const [newDriver, setNewDriver] = useState({
+    driverName: '',
+    phoneNumber: '',
+    licenseNo: '',
+    licenseExpiryDate: '',
+    badgeOrPolicyNo: '',
+    policyExpiryDate: ''
+  });
 
   const loadViAll = async () => {
     try {
@@ -261,30 +277,67 @@ export function VehicleViPage() {
               e.preventDefault();
               try {
                 await api.post('/api/vehicles/masters', newVehicle);
-                setNewVehicle({ vehicleNo: '', typeModel: '', sittingCapacity: 4 });
+                setNewVehicle({
+                  vehicleNo: '',
+                  typeModel: '',
+                  sittingCapacity: 4,
+                  policyNumber: '',
+                  policyProvider: '',
+                  policyExpiryDate: '',
+                  pucNumber: '',
+                  pucExpiryDate: ''
+                });
                 showToast('Vehicle added!', 'success');
                 loadViAll();
               } catch (err) { showToast(err.message || 'Failed', 'error'); }
             }}
-            className="flex flex-wrap gap-2"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-2.5"
           >
             <input type="text" required placeholder="Vehicle No (MH-10-XX-0001)" value={newVehicle.vehicleNo} onChange={(e) => setNewVehicle((p) => ({ ...p, vehicleNo: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
             <input type="text" required placeholder="Type / Model (e.g. Bolero)" value={newVehicle.typeModel} onChange={(e) => setNewVehicle((p) => ({ ...p, typeModel: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
-            <input type="number" min={1} required placeholder="Seats" value={newVehicle.sittingCapacity} onChange={(e) => setNewVehicle((p) => ({ ...p, sittingCapacity: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs w-24" />
-            <Button type="submit" size="sm" icon={Plus}>Add Vehicle</Button>
+            <input type="number" min={1} required placeholder="Seats" value={newVehicle.sittingCapacity} onChange={(e) => setNewVehicle((p) => ({ ...p, sittingCapacity: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+            <input type="text" placeholder="Insurance Policy No" value={newVehicle.policyNumber} onChange={(e) => setNewVehicle((p) => ({ ...p, policyNumber: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+            <input type="text" placeholder="Policy Provider (e.g. New India)" value={newVehicle.policyProvider} onChange={(e) => setNewVehicle((p) => ({ ...p, policyProvider: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+            <div>
+              <label className="block text-[10px] text-surface-500 mb-0.5">Policy Expiry</label>
+              <input type="date" value={newVehicle.policyExpiryDate} onChange={(e) => setNewVehicle((p) => ({ ...p, policyExpiryDate: e.target.value }))} className="w-full px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
+            </div>
+            <input type="text" placeholder="PUC Certificate No" value={newVehicle.pucNumber} onChange={(e) => setNewVehicle((p) => ({ ...p, pucNumber: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+            <div>
+              <label className="block text-[10px] text-surface-500 mb-0.5">PUC Expiry</label>
+              <input type="date" value={newVehicle.pucExpiryDate} onChange={(e) => setNewVehicle((p) => ({ ...p, pucExpiryDate: e.target.value }))} className="w-full px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
+            </div>
+            <div className="sm:col-span-2 lg:col-span-4">
+              <Button type="submit" size="sm" icon={Plus}>Add Vehicle</Button>
+            </div>
           </form>
           <div className="auto-grid-cards gap-3">
-            {vehicleMasters.map((v) => (
-              <div key={v._id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs flex items-center justify-between gap-2">
-                <div>
-                  <p className="font-bold text-surface-900">{v.vehicleNo} · {v.typeModel}</p>
-                  <p className="text-surface-500">Seats: {v.sittingCapacity} · Status: <strong>{v.status}</strong></p>
+            {vehicleMasters.map((v) => {
+              const today = new Date().toISOString().slice(0, 10);
+              const policyExpired = Boolean(v.policyExpiryDate && v.policyExpiryDate < today);
+              const pucExpired = Boolean(v.pucExpiryDate && v.pucExpiryDate < today);
+              return (
+                <div key={v._id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <p className="font-bold text-surface-900">{v.vehicleNo} · {v.typeModel}</p>
+                    <p className="text-surface-500">Seats: {v.sittingCapacity} · Status: <strong>{v.status}</strong></p>
+                    {(v.policyNumber || v.policyExpiryDate) && (
+                      <p className={policyExpired ? 'text-rose-700 font-semibold' : 'text-surface-600'}>
+                        Policy: {v.policyNumber || '-'} {v.policyProvider ? `(${v.policyProvider})` : ''} · Exp: {v.policyExpiryDate || '-'} {policyExpired ? '· EXPIRED' : ''}
+                      </p>
+                    )}
+                    {(v.pucNumber || v.pucExpiryDate) && (
+                      <p className={pucExpired ? 'text-rose-700 font-semibold' : 'text-surface-600'}>
+                        PUC: {v.pucNumber || '-'} · Exp: {v.pucExpiryDate || '-'} {pucExpired ? '· EXPIRED' : ''}
+                      </p>
+                    )}
+                  </div>
+                  <button type="button" onClick={async () => { await api.delete(`/api/vehicles/masters/${v._id}`); loadViAll(); }} className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 shrink-0">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <button type="button" onClick={async () => { await api.delete(`/api/vehicles/masters/${v._id}`); loadViAll(); }} className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50">
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}
@@ -297,30 +350,63 @@ export function VehicleViPage() {
               e.preventDefault();
               try {
                 await api.post('/api/vehicles/drivers', newDriver);
-                setNewDriver({ driverName: '', phoneNumber: '', licenseNo: '' });
+                setNewDriver({
+                  driverName: '',
+                  phoneNumber: '',
+                  licenseNo: '',
+                  licenseExpiryDate: '',
+                  badgeOrPolicyNo: '',
+                  policyExpiryDate: ''
+                });
                 showToast('Driver added!', 'success');
                 loadViAll();
               } catch (err) { showToast(err.message || 'Failed', 'error'); }
             }}
-            className="flex flex-wrap gap-2"
+            className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5"
           >
             <input type="text" required placeholder="Driver Name" value={newDriver.driverName} onChange={(e) => setNewDriver((p) => ({ ...p, driverName: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
             <input type="text" required placeholder="Phone Number" value={newDriver.phoneNumber} onChange={(e) => setNewDriver((p) => ({ ...p, phoneNumber: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
             <input type="text" placeholder="License No" value={newDriver.licenseNo} onChange={(e) => setNewDriver((p) => ({ ...p, licenseNo: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
-            <Button type="submit" size="sm" icon={Plus}>Add Driver</Button>
+            <div>
+              <label className="block text-[10px] text-surface-500 mb-0.5">License Expiry</label>
+              <input type="date" value={newDriver.licenseExpiryDate} onChange={(e) => setNewDriver((p) => ({ ...p, licenseExpiryDate: e.target.value }))} className="w-full px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
+            </div>
+            <input type="text" placeholder="Driver Policy / Badge No" value={newDriver.badgeOrPolicyNo} onChange={(e) => setNewDriver((p) => ({ ...p, badgeOrPolicyNo: e.target.value }))} className="px-3 py-2 rounded-xl border border-surface-200 text-xs" />
+            <div>
+              <label className="block text-[10px] text-surface-500 mb-0.5">Driver Policy Expiry</label>
+              <input type="date" value={newDriver.policyExpiryDate} onChange={(e) => setNewDriver((p) => ({ ...p, policyExpiryDate: e.target.value }))} className="w-full px-3 py-1.5 rounded-xl border border-surface-200 text-xs" />
+            </div>
+            <div className="sm:col-span-2 lg:col-span-3">
+              <Button type="submit" size="sm" icon={Plus}>Add Driver</Button>
+            </div>
           </form>
           <div className="auto-grid-cards gap-3">
-            {driverMasters.map((d) => (
-              <div key={d._id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs flex items-center justify-between gap-2">
-                <div>
-                  <p className="font-bold text-surface-900">{d.driverName}</p>
-                  <p className="text-surface-500">{d.phoneNumber} · {d.status}</p>
+            {driverMasters.map((d) => {
+              const today = new Date().toISOString().slice(0, 10);
+              const licExpired = Boolean(d.licenseExpiryDate && d.licenseExpiryDate < today);
+              const polExpired = Boolean(d.policyExpiryDate && d.policyExpiryDate < today);
+              return (
+                <div key={d._id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs flex items-start justify-between gap-2">
+                  <div className="space-y-1">
+                    <p className="font-bold text-surface-900">{d.driverName}</p>
+                    <p className="text-surface-500">{d.phoneNumber} · {d.status}</p>
+                    {(d.licenseNo || d.licenseExpiryDate) && (
+                      <p className={licExpired ? 'text-rose-700 font-semibold' : 'text-surface-600'}>
+                        License: {d.licenseNo || '-'} · Exp: {d.licenseExpiryDate || '-'} {licExpired ? '· EXPIRED' : ''}
+                      </p>
+                    )}
+                    {(d.badgeOrPolicyNo || d.policyExpiryDate) && (
+                      <p className={polExpired ? 'text-rose-700 font-semibold' : 'text-surface-600'}>
+                        Policy/Badge: {d.badgeOrPolicyNo || '-'} · Exp: {d.policyExpiryDate || '-'} {polExpired ? '· EXPIRED' : ''}
+                      </p>
+                    )}
+                  </div>
+                  <button type="button" onClick={async () => { await api.delete(`/api/vehicles/drivers/${d._id}`); loadViAll(); }} className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50 shrink-0">
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
                 </div>
-                <button type="button" onClick={async () => { await api.delete(`/api/vehicles/drivers/${d._id}`); loadViAll(); }} className="p-1.5 rounded-lg text-rose-600 hover:bg-rose-50">
-                  <Trash2 className="w-3.5 h-3.5" />
-                </button>
-              </div>
-            ))}
+              );
+            })}
           </div>
         </div>
       )}

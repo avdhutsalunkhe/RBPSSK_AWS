@@ -392,6 +392,34 @@ module.exports = function createVehicleRoutes(deps) {
     });
   });
 
+  // Public / Cross-Origin Fleet Registry (Vehicle Policy & PUC + Driver License & Policy)
+  router.get('/public-fleet', async (req, res) => {
+    const mongoDb = await getMongo();
+    const vehicles = mongoDb
+      ? await mongoDb.collection('vehicle_masters').find({}).sort({ vehicleNo: 1 }).toArray()
+      : await readJsonFile(MASTERS_FILE, []);
+    const drivers = mongoDb
+      ? await mongoDb.collection('driver_masters').find({}).sort({ driverName: 1 }).toArray()
+      : await readJsonFile(DRIVERS_FILE, []);
+    const todayStr = new Date().toISOString().slice(0, 10);
+    const isExpired = (d) => Boolean(d && String(d).slice(0, 10) < todayStr);
+
+    res.json({
+      vehicles: vehicles.map((v) => ({
+        ...v,
+        _id: toIdStr(v._id),
+        policyExpired: isExpired(v.policyExpiryDate),
+        pucExpired: isExpired(v.pucExpiryDate)
+      })),
+      drivers: drivers.map((d) => ({
+        ...d,
+        _id: toIdStr(d._id),
+        licenseExpired: isExpired(d.licenseExpiryDate),
+        policyExpired: isExpired(d.policyExpiryDate)
+      }))
+    });
+  });
+
   router.use(requireAuth);
 
   // ==========================================
@@ -682,7 +710,17 @@ module.exports = function createVehicleRoutes(deps) {
   });
 
   router.post('/masters', requireVehicleRole('vi'), async (req, res) => {
-    const { vehicleNo, typeModel, sittingCapacity, status = 'AVAILABLE' } = req.body || {};
+    const {
+      vehicleNo,
+      typeModel,
+      sittingCapacity,
+      status = 'AVAILABLE',
+      policyNumber = '',
+      policyProvider = '',
+      policyExpiryDate = '',
+      pucNumber = '',
+      pucExpiryDate = ''
+    } = req.body || {};
     const cleanNo = String(vehicleNo || '').trim().toUpperCase();
     if (!cleanNo || !typeModel) return res.status(400).json({ error: 'Vehicle No and Type/Model are required.' });
 
@@ -691,6 +729,11 @@ module.exports = function createVehicleRoutes(deps) {
       typeModel: String(typeModel).trim(),
       sittingCapacity: Math.max(1, Number(sittingCapacity) || 4),
       status: ['AVAILABLE', 'ON_TRIP', 'UNDER_MAINTENANCE', 'INACTIVE'].includes(status) ? status : 'AVAILABLE',
+      policyNumber: String(policyNumber || '').trim() || null,
+      policyProvider: String(policyProvider || '').trim() || null,
+      policyExpiryDate: String(policyExpiryDate || '').trim() || null,
+      pucNumber: String(pucNumber || '').trim() || null,
+      pucExpiryDate: String(pucExpiryDate || '').trim() || null,
       createdAt: new Date(),
       updatedAt: new Date()
     };
@@ -709,12 +752,27 @@ module.exports = function createVehicleRoutes(deps) {
   });
 
   router.put('/masters/:id', requireVehicleRole('vi'), async (req, res) => {
-    const { vehicleNo, typeModel, sittingCapacity, status } = req.body || {};
+    const {
+      vehicleNo,
+      typeModel,
+      sittingCapacity,
+      status,
+      policyNumber,
+      policyProvider,
+      policyExpiryDate,
+      pucNumber,
+      pucExpiryDate
+    } = req.body || {};
     const updates = { updatedAt: new Date() };
     if (vehicleNo) updates.vehicleNo = String(vehicleNo).trim().toUpperCase();
     if (typeModel) updates.typeModel = String(typeModel).trim();
     if (sittingCapacity) updates.sittingCapacity = Math.max(1, Number(sittingCapacity));
     if (status) updates.status = status;
+    if (policyNumber !== undefined) updates.policyNumber = String(policyNumber || '').trim() || null;
+    if (policyProvider !== undefined) updates.policyProvider = String(policyProvider || '').trim() || null;
+    if (policyExpiryDate !== undefined) updates.policyExpiryDate = String(policyExpiryDate || '').trim() || null;
+    if (pucNumber !== undefined) updates.pucNumber = String(pucNumber || '').trim() || null;
+    if (pucExpiryDate !== undefined) updates.pucExpiryDate = String(pucExpiryDate || '').trim() || null;
 
     const mongoDb = await getMongo();
     if (mongoDb) {
@@ -743,13 +801,24 @@ module.exports = function createVehicleRoutes(deps) {
   });
 
   router.post('/drivers', requireVehicleRole('vi'), async (req, res) => {
-    const { driverName, phoneNumber, licenseNo = '', status = 'AVAILABLE' } = req.body || {};
+    const {
+      driverName,
+      phoneNumber,
+      licenseNo = '',
+      licenseExpiryDate = '',
+      badgeOrPolicyNo = '',
+      policyExpiryDate = '',
+      status = 'AVAILABLE'
+    } = req.body || {};
     if (!driverName || !phoneNumber) return res.status(400).json({ error: 'Driver Name and Phone Number are required.' });
 
     const doc = {
       driverName: String(driverName).trim(),
       phoneNumber: String(phoneNumber).trim(),
       licenseNo: String(licenseNo).trim(),
+      licenseExpiryDate: String(licenseExpiryDate || '').trim() || null,
+      badgeOrPolicyNo: String(badgeOrPolicyNo || '').trim() || null,
+      policyExpiryDate: String(policyExpiryDate || '').trim() || null,
       status: ['AVAILABLE', 'ON_TRIP', 'ON_LEAVE'].includes(status) ? status : 'AVAILABLE',
       createdAt: new Date(),
       updatedAt: new Date()
@@ -769,11 +838,14 @@ module.exports = function createVehicleRoutes(deps) {
   });
 
   router.put('/drivers/:id', requireVehicleRole('vi'), async (req, res) => {
-    const { driverName, phoneNumber, licenseNo, status } = req.body || {};
+    const { driverName, phoneNumber, licenseNo, licenseExpiryDate, badgeOrPolicyNo, policyExpiryDate, status } = req.body || {};
     const updates = { updatedAt: new Date() };
     if (driverName) updates.driverName = String(driverName).trim();
     if (phoneNumber) updates.phoneNumber = String(phoneNumber).trim();
     if (licenseNo !== undefined) updates.licenseNo = String(licenseNo).trim();
+    if (licenseExpiryDate !== undefined) updates.licenseExpiryDate = String(licenseExpiryDate || '').trim() || null;
+    if (badgeOrPolicyNo !== undefined) updates.badgeOrPolicyNo = String(badgeOrPolicyNo || '').trim() || null;
+    if (policyExpiryDate !== undefined) updates.policyExpiryDate = String(policyExpiryDate || '').trim() || null;
     if (status) updates.status = status;
 
     const mongoDb = await getMongo();
