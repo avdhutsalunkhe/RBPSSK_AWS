@@ -224,14 +224,18 @@ module.exports = function createVehicleRoutes(deps) {
       if (!existing) return res.status(404).json({ error: 'Request not found' });
       if (existing.status !== 'APPROVED') return res.status(400).json({ error: 'Trip must be APPROVED before starting journey.' });
 
-      const resolvedVehicleId = vehicleId || existing.dispatch?.vehicleId;
+      const resolvedVehicleId = vehicleId || existing.dispatch?.vehicleId || null;
       const resolvedDriverId = driverId || existing.dispatch?.driverId || null;
-      if (!resolvedVehicleId) {
+
+      if (resolvedVehicleId) {
+        vehicleDoc = await mongoDb.collection('vehicle_masters').findOne(idQuery(resolvedVehicleId));
+      }
+      if (!vehicleDoc && existing.dispatch?.vehicleNo) {
+        vehicleDoc = await mongoDb.collection('vehicle_masters').findOne({ vehicleNo: existing.dispatch.vehicleNo });
+      }
+      if (!vehicleDoc && !existing.dispatch?.vehicleNo) {
         return res.status(400).json({ error: 'Vehicle must be assigned before starting journey.' });
       }
-
-      vehicleDoc = await mongoDb.collection('vehicle_masters').findOne(idQuery(resolvedVehicleId));
-      if (!vehicleDoc) return res.status(404).json({ error: 'Selected vehicle not found.' });
       if (resolvedDriverId) {
         driverDoc = await mongoDb.collection('driver_masters').findOne(idQuery(resolvedDriverId));
       }
@@ -241,10 +245,10 @@ module.exports = function createVehicleRoutes(deps) {
       await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), {
         $set: {
           status: 'IN_PROGRESS',
-          'dispatch.vehicleId': toIdStr(vehicleDoc._id),
-          'dispatch.vehicleNo': vehicleDoc.vehicleNo,
-          'dispatch.vehicleModel': vehicleDoc.typeModel,
-          'dispatch.sittingCapacity': vehicleDoc.sittingCapacity,
+          'dispatch.vehicleId': vehicleDoc ? toIdStr(vehicleDoc._id) : (existing.dispatch?.vehicleId || null),
+          'dispatch.vehicleNo': vehicleDoc ? vehicleDoc.vehicleNo : existing.dispatch.vehicleNo,
+          'dispatch.vehicleModel': vehicleDoc ? vehicleDoc.typeModel : (existing.dispatch?.vehicleModel || ''),
+          'dispatch.sittingCapacity': vehicleDoc ? vehicleDoc.sittingCapacity : (existing.dispatch?.sittingCapacity || null),
           'dispatch.driverId': driverDoc ? toIdStr(driverDoc._id) : (existing.dispatch?.driverId || null),
           'dispatch.driverName': driverDoc ? driverDoc.driverName : (existing.dispatch?.driverName || ''),
           'dispatch.driverPhone': driverDoc ? driverDoc.phoneNumber : (existing.dispatch?.driverPhone || ''),
@@ -256,9 +260,11 @@ module.exports = function createVehicleRoutes(deps) {
         }
       });
 
-      await mongoDb.collection('vehicle_masters').updateOne(idQuery(resolvedVehicleId), { $set: { status: 'ON_TRIP', updatedAt: now } });
-      if (resolvedDriverId && driverDoc) {
-        await mongoDb.collection('driver_masters').updateOne(idQuery(resolvedDriverId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+      if (vehicleDoc) {
+        await mongoDb.collection('vehicle_masters').updateOne(idQuery(vehicleDoc._id), { $set: { status: 'ON_TRIP', updatedAt: now } });
+      }
+      if (driverDoc) {
+        await mongoDb.collection('driver_masters').updateOne(idQuery(driverDoc._id), { $set: { status: 'ON_TRIP', updatedAt: now } });
       }
     }
 
