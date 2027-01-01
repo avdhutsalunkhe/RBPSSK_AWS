@@ -1259,24 +1259,74 @@ if (process.argv.includes('--init-admin')) {
   const { WebSocketServer } = require('ws');
   const wssVehicleMeter = new WebSocketServer({ server, path: '/ws/vehicle-meter' });
 
-  async function fetchVehicleMeterQueue() {
+  async function fetchVehicleMeterData() {
     try {
       const mongoDb = db && db.getDb ? await db.getDb() : null;
-      if (!mongoDb) return [];
-      const rows = await mongoDb.collection('vehicle_requests')
-        .find({ status: { $in: ['APPROVED', 'IN_PROGRESS', 'COMPLETED'] } })
-        .sort({ updatedAt: -1, createdAt: -1 })
-        .toArray();
-      return rows.map((r) => ({ ...r, _id: String(r._id) }));
+      if (!mongoDb) return { requests: [], logbook: [], fleet: { vehicles: [], drivers: [] } };
+      const [rows, vehicles, drivers] = await Promise.all([
+        mongoDb.collection('vehicle_requests')
+          .find({ status: { $in: ['APPROVED', 'IN_PROGRESS', 'COMPLETED'] } })
+          .sort({ updatedAt: -1, createdAt: -1 })
+          .toArray(),
+        mongoDb.collection('vehicle_masters').find({}).sort({ vehicleNo: 1 }).toArray(),
+        mongoDb.collection('driver_masters').find({}).sort({ driverName: 1 }).toArray()
+      ]);
+
+      const requests = rows.map((r) => ({ ...r, _id: String(r._id) }));
+      const logbook = requests.map((r) => ({
+        id: r._id,
+        requestCode: r.requestCode,
+        status: r.status,
+        date: r.requiredDate || '',
+        vehicleNo: r.dispatch?.vehicleNo || '',
+        vehicleModel: r.dispatch?.vehicleModel || '',
+        fromLocation: 'कारखाना',
+        toLocation: (r.locations || []).join(' / '),
+        startTime: r.dispatch?.outTime || r.requiredStartTime || r.requiredTime || '',
+        endTime: r.dispatch?.inTime || r.requiredEndTime || '',
+        startMeter: r.dispatch?.startMeterReading ?? null,
+        endMeter: r.dispatch?.endMeterReading ?? null,
+        totalDistanceKm: r.dispatch?.totalDistanceKm ?? null,
+        fuelLiters: r.dispatch?.dieselLiters ?? 0,
+        dieselAmount: r.dispatch?.dieselAmount ?? null,
+        dieselSlipNo: r.dispatch?.dieselSlipNo ?? null,
+        mileageKmPerLiter: r.dispatch?.mileageKmPerLiter ?? null,
+        oilLiters: 0,
+        workDetails: r.requester?.work || '',
+        userName: r.requester?.name || '',
+        userDepartment: r.requester?.position || '',
+        driverName: r.dispatch?.driverName || '',
+        driverPhone: r.dispatch?.driverPhone || '',
+        remarks: r.viResponse?.remarks || r.gmaReview?.remarks || ''
+      }));
+
+      const todayStr = new Date().toISOString().slice(0, 10);
+      const isExpired = (d) => Boolean(d && String(d).slice(0, 10) < todayStr);
+      const fleet = {
+        vehicles: vehicles.map((v) => ({
+          ...v,
+          _id: String(v._id),
+          policyExpired: isExpired(v.policyExpiryDate),
+          pucExpired: isExpired(v.pucExpiryDate)
+        })),
+        drivers: drivers.map((d) => ({
+          ...d,
+          _id: String(d._id),
+          licenseExpired: isExpired(d.licenseExpiryDate),
+          policyExpired: isExpired(d.policyExpiryDate)
+        }))
+      };
+
+      return { requests, logbook, fleet };
     } catch {
-      return [];
+      return { requests: [], logbook: [], fleet: { vehicles: [], drivers: [] } };
     }
   }
 
   global.broadcastVehicleMeterUpdate = async function broadcastVehicleMeterUpdate(eventType = 'VEHICLE_QUEUE_UPDATE') {
     if (!wssVehicleMeter.clients.size) return;
-    const requests = await fetchVehicleMeterQueue();
-    const payload = JSON.stringify({ type: eventType, requests, timestamp: new Date().toISOString() });
+    const { requests, logbook, fleet } = await fetchVehicleMeterData();
+    const payload = JSON.stringify({ type: eventType, requests, logbook, fleet, timestamp: new Date().toISOString() });
     for (const client of wssVehicleMeter.clients) {
       if (client.readyState === 1) {
         try { client.send(payload); } catch {}
@@ -1295,12 +1345,14 @@ if (process.argv.includes('--init-admin')) {
       if (sid) session = await getSession(sid);
     } catch {}
 
-    const requests = await fetchVehicleMeterQueue();
+    const { requests, logbook, fleet } = await fetchVehicleMeterData();
     ws.send(JSON.stringify({
       type: 'VEHICLE_QUEUE_SNAPSHOT',
       readOnly: true,
       session: { authenticated: Boolean(session), userId: session?.userId || null },
       requests,
+      logbook,
+      fleet,
       timestamp: new Date().toISOString()
     }));
 
@@ -1311,8 +1363,15 @@ if (process.argv.includes('--init-admin')) {
         if (msg.type === 'ping') {
           ws.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
         } else if (msg.type === 'refresh') {
-          const latest = await fetchVehicleMeterQueue();
-          ws.send(JSON.stringify({ type: 'VEHICLE_QUEUE_SNAPSHOT', readOnly: true, requests: latest, timestamp: new Date().toISOString() }));
+          const latest = await fetchVehicleMeterData();
+          ws.send(JSON.stringify({
+            type: 'VEHICLE_QUEUE_SNAPSHOT',
+            readOnly: true,
+            requests: latest.requests,
+            logbook: latest.logbook,
+            fleet: latest.fleet,
+            timestamp: new Date().toISOString()
+          }));
         } else {
           ws.send(JSON.stringify({ type: 'ERROR', code: 'READ_ONLY', message: 'WebSocket is strictly read-only. Use HTTP PATCH for updates.' }));
         }
