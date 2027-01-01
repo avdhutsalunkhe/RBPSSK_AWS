@@ -1249,10 +1249,75 @@ if (process.argv.includes('--init-admin')) {
 
   const server = app.listen(PORT, HOST, () => {
     console.log(`[PORTAL] Centralized Portal System running on http://${HOST}:${PORT}`);
-    console.log(`[ENV] Mode: ${NODE_ENV} | Cookie Secure: ${COOKIE_SECURE} | Backend URL: ${BACKEND_URL}`);
+    console.log(`[ENV] Mode: production/dev (${NODE_ENV}) | Cookie Secure: ${COOKIE_SECURE} | Backend URL: ${BACKEND_URL}`);
     if (FRONTEND_URL) {
       console.log(`[ENV] Frontend URL: ${FRONTEND_URL}`);
     }
+  });
+
+  // Read-only WebSocket API (/ws/vehicle-meter) with optional session context for live meter queue
+  const { WebSocketServer } = require('ws');
+  const wssVehicleMeter = new WebSocketServer({ server, path: '/ws/vehicle-meter' });
+
+  async function fetchVehicleMeterQueue() {
+    try {
+      const mongoDb = db && db.getDb ? await db.getDb() : null;
+      if (!mongoDb) return [];
+      const rows = await mongoDb.collection('vehicle_requests')
+        .find({ status: { $in: ['APPROVED', 'IN_PROGRESS', 'COMPLETED'] } })
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .toArray();
+      return rows.map((r) => ({ ...r, _id: String(r._id) }));
+    } catch {
+      return [];
+    }
+  }
+
+  global.broadcastVehicleMeterUpdate = async function broadcastVehicleMeterUpdate(eventType = 'VEHICLE_QUEUE_UPDATE') {
+    if (!wssVehicleMeter.clients.size) return;
+    const requests = await fetchVehicleMeterQueue();
+    const payload = JSON.stringify({ type: eventType, requests, timestamp: new Date().toISOString() });
+    for (const client of wssVehicleMeter.clients) {
+      if (client.readyState === 1) {
+        try { client.send(payload); } catch {}
+      }
+    }
+  };
+
+  wssVehicleMeter.on('connection', async (ws, req) => {
+    // Parse optional session cookie or ?sessionId= for session-aware read-only stream
+    let session = null;
+    try {
+      const cookieHeader = String(req.headers.cookie || '');
+      const cookieMatch = cookieHeader.match(new RegExp(`${SESSION_COOKIE_NAME}=([^;]+)`));
+      const urlObj = new URL(req.url || '/ws/vehicle-meter', 'http://localhost');
+      const sid = (cookieMatch && decodeURIComponent(cookieMatch[1])) || urlObj.searchParams.get('sessionId') || '';
+      if (sid) session = await getSession(sid);
+    } catch {}
+
+    const requests = await fetchVehicleMeterQueue();
+    ws.send(JSON.stringify({
+      type: 'VEHICLE_QUEUE_SNAPSHOT',
+      readOnly: true,
+      session: { authenticated: Boolean(session), userId: session?.userId || null },
+      requests,
+      timestamp: new Date().toISOString()
+    }));
+
+    // Strictly read-only: only respond to ping/refresh; reject writes
+    ws.on('message', async (raw) => {
+      try {
+        const msg = JSON.parse(String(raw || '{}'));
+        if (msg.type === 'ping') {
+          ws.send(JSON.stringify({ type: 'pong', timestamp: new Date().toISOString() }));
+        } else if (msg.type === 'refresh') {
+          const latest = await fetchVehicleMeterQueue();
+          ws.send(JSON.stringify({ type: 'VEHICLE_QUEUE_SNAPSHOT', readOnly: true, requests: latest, timestamp: new Date().toISOString() }));
+        } else {
+          ws.send(JSON.stringify({ type: 'ERROR', code: 'READ_ONLY', message: 'WebSocket is strictly read-only. Use HTTP PATCH for updates.' }));
+        }
+      } catch {}
+    });
   });
 
   server.on('error', (err) => {

@@ -272,6 +272,7 @@ module.exports = function createVehicleRoutes(deps) {
       details: { requestId: req.params.id, vehicleNo: vehicleDoc?.vehicleNo, startMeterReading: meterNum, loggedBy: actorName }
     }).catch(() => {});
 
+    if (global.broadcastVehicleMeterUpdate) global.broadcastVehicleMeterUpdate('TRIP_STARTED').catch(() => {});
     res.json({ success: true, status: 'IN_PROGRESS' });
   };
 
@@ -353,6 +354,7 @@ module.exports = function createVehicleRoutes(deps) {
       details: { requestId: req.params.id, endMeterReading: endMeter, totalDistanceKm, dieselLiters: parsedDieselLiters, loggedBy: actorName }
     }).catch(() => {});
 
+    if (global.broadcastVehicleMeterUpdate) global.broadcastVehicleMeterUpdate('TRIP_COMPLETED').catch(() => {});
     res.json({ success: true, status: 'COMPLETED', totalDistanceKm, dieselLiters: parsedDieselLiters, mileageKmPerLiter });
   };
 
@@ -395,6 +397,7 @@ module.exports = function createVehicleRoutes(deps) {
 
     await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), { $set: updateFields });
 
+    if (global.broadcastVehicleMeterUpdate) global.broadcastVehicleMeterUpdate('DIESEL_UPDATED').catch(() => {});
     res.json({
       success: true,
       dieselLiters: liters,
