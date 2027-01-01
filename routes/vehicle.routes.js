@@ -206,7 +206,7 @@ module.exports = function createVehicleRoutes(deps) {
     res.json({ requests: list.map((r) => ({ ...r, _id: toIdStr(r._id) })) });
   });
 
-  router.patch('/requests/:id/start-trip', photoUpload.single('startMeterPhoto'), async (req, res) => {
+  const handleStartTrip = async (req, res) => {
     const { vehicleId, driverId, startMeterReading, outTime } = req.body || {};
     const meterNum = Number(startMeterReading);
     if (startMeterReading === undefined || startMeterReading === '' || Number.isNaN(meterNum) || meterNum < 0) {
@@ -225,14 +225,16 @@ module.exports = function createVehicleRoutes(deps) {
       if (existing.status !== 'APPROVED') return res.status(400).json({ error: 'Trip must be APPROVED before starting journey.' });
 
       const resolvedVehicleId = vehicleId || existing.dispatch?.vehicleId;
-      const resolvedDriverId = driverId || existing.dispatch?.driverId;
-      if (!resolvedVehicleId || !resolvedDriverId) {
-        return res.status(400).json({ error: 'Vehicle and Driver must be assigned before starting journey.' });
+      const resolvedDriverId = driverId || existing.dispatch?.driverId || null;
+      if (!resolvedVehicleId) {
+        return res.status(400).json({ error: 'Vehicle must be assigned before starting journey.' });
       }
 
       vehicleDoc = await mongoDb.collection('vehicle_masters').findOne(idQuery(resolvedVehicleId));
-      driverDoc = await mongoDb.collection('driver_masters').findOne(idQuery(resolvedDriverId));
-      if (!vehicleDoc || !driverDoc) return res.status(404).json({ error: 'Selected vehicle or driver not found.' });
+      if (!vehicleDoc) return res.status(404).json({ error: 'Selected vehicle not found.' });
+      if (resolvedDriverId) {
+        driverDoc = await mongoDb.collection('driver_masters').findOne(idQuery(resolvedDriverId));
+      }
 
       const photoUrl = req.file ? `/api/vehicles/photos/${req.file.filename}` : null;
 
@@ -243,9 +245,9 @@ module.exports = function createVehicleRoutes(deps) {
           'dispatch.vehicleNo': vehicleDoc.vehicleNo,
           'dispatch.vehicleModel': vehicleDoc.typeModel,
           'dispatch.sittingCapacity': vehicleDoc.sittingCapacity,
-          'dispatch.driverId': toIdStr(driverDoc._id),
-          'dispatch.driverName': driverDoc.driverName,
-          'dispatch.driverPhone': driverDoc.phoneNumber,
+          'dispatch.driverId': driverDoc ? toIdStr(driverDoc._id) : (existing.dispatch?.driverId || null),
+          'dispatch.driverName': driverDoc ? driverDoc.driverName : (existing.dispatch?.driverName || ''),
+          'dispatch.driverPhone': driverDoc ? driverDoc.phoneNumber : (existing.dispatch?.driverPhone || ''),
           'dispatch.outTime': outTime || now.toISOString(),
           'dispatch.startMeterReading': meterNum,
           'dispatch.startMeterPhoto': photoUrl,
@@ -255,7 +257,9 @@ module.exports = function createVehicleRoutes(deps) {
       });
 
       await mongoDb.collection('vehicle_masters').updateOne(idQuery(resolvedVehicleId), { $set: { status: 'ON_TRIP', updatedAt: now } });
-      await mongoDb.collection('driver_masters').updateOne(idQuery(resolvedDriverId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+      if (resolvedDriverId && driverDoc) {
+        await mongoDb.collection('driver_masters').updateOne(idQuery(resolvedDriverId), { $set: { status: 'ON_TRIP', updatedAt: now } });
+      }
     }
 
     await logSecurityEvent({
@@ -269,9 +273,13 @@ module.exports = function createVehicleRoutes(deps) {
     }).catch(() => {});
 
     res.json({ success: true, status: 'IN_PROGRESS' });
-  });
+  };
 
-  router.patch('/requests/:id/end-trip', photoUpload.fields([{ name: 'endMeterPhoto', maxCount: 1 }, { name: 'dieselPhoto', maxCount: 1 }]), async (req, res) => {
+  router.patch('/requests/:id/start-trip', photoUpload.single('startMeterPhoto'), handleStartTrip);
+  router.post('/requests/:id/start-trip', photoUpload.single('startMeterPhoto'), handleStartTrip);
+  router.put('/requests/:id/start-trip', photoUpload.single('startMeterPhoto'), handleStartTrip);
+
+  const handleEndTrip = async (req, res) => {
     const { endMeterReading, inTime, dieselLiters, dieselAmount, dieselSlipNo } = req.body || {};
     const endMeter = Number(endMeterReading);
     if (endMeterReading === undefined || endMeterReading === '' || Number.isNaN(endMeter) || endMeter < 0) {
@@ -346,10 +354,15 @@ module.exports = function createVehicleRoutes(deps) {
     }).catch(() => {});
 
     res.json({ success: true, status: 'COMPLETED', totalDistanceKm, dieselLiters: parsedDieselLiters, mileageKmPerLiter });
-  });
+  };
+
+  const endTripUpload = photoUpload.fields([{ name: 'endMeterPhoto', maxCount: 1 }, { name: 'dieselPhoto', maxCount: 1 }]);
+  router.patch('/requests/:id/end-trip', endTripUpload, handleEndTrip);
+  router.post('/requests/:id/end-trip', endTripUpload, handleEndTrip);
+  router.put('/requests/:id/end-trip', endTripUpload, handleEndTrip);
 
   // Log or update diesel consumption for a trip (IN_PROGRESS or COMPLETED, no login required)
-  router.patch('/requests/:id/diesel', photoUpload.single('dieselPhoto'), async (req, res) => {
+  const handleDiesel = async (req, res) => {
     const { dieselLiters, dieselAmount, dieselSlipNo } = req.body || {};
     const liters = Number(dieselLiters);
     if (dieselLiters === undefined || dieselLiters === '' || Number.isNaN(liters) || liters < 0) {
@@ -390,7 +403,11 @@ module.exports = function createVehicleRoutes(deps) {
       dieselPhoto: updateFields['dispatch.dieselPhoto'] ?? existing.dispatch?.dieselPhoto ?? null,
       mileageKmPerLiter
     });
-  });
+  };
+
+  router.patch('/requests/:id/diesel', photoUpload.single('dieselPhoto'), handleDiesel);
+  router.post('/requests/:id/diesel', photoUpload.single('dieselPhoto'), handleDiesel);
+  router.put('/requests/:id/diesel', photoUpload.single('dieselPhoto'), handleDiesel);
 
   // Public / Cross-Origin Fleet Registry (Vehicle Policy & PUC + Driver License & Policy)
   router.get('/public-fleet', async (req, res) => {
