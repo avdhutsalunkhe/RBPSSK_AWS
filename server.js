@@ -1093,6 +1093,10 @@ app.use('/api', (req, res) => {
 
 // SPA Router Fallback for all client application routes
 app.use((req, res) => {
+  if (req.path.startsWith('/assets/')) {
+    return res.status(404).send('Asset not found');
+  }
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   if (fs.existsSync(path.join(FRONTEND_DIST, 'index.html'))) {
     res.sendFile(path.join(FRONTEND_DIST, 'index.html'));
   } else {

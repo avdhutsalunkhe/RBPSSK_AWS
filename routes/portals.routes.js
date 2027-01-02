@@ -104,8 +104,9 @@ module.exports = function createPortalsRoutes(deps) {
   });
 
   // --- Single Portal Details ---
-  router.get('/:id', requireAuth, async (req, res) => {
+  router.get('/:id', requireAuth, async (req, res, next) => {
     const portalId = req.params.id;
+    if (portalId === 'health-status') return next();
     const permissions = await readJsonFile(PERMISSIONS_FILE, {});
     const userAllowedPortalIds = permissions[req.user.id] || [];
 
