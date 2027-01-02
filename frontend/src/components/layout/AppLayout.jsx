@@ -4,12 +4,15 @@ import { AppSidebar } from './AppSidebar';
 import { AppHeader } from './AppHeader';
 import { ReauthModal } from '../vault/ReauthModal';
 import { applyDomTranslation } from '../../utils/autoTranslate';
+import { useGsapReveal } from '../../utils/useGsapReveal';
 
 export function AppLayout({ headerSearchSlot }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [lang, setLang] = useState(() => localStorage.getItem('rbpssk_lang') || 'en');
   const contentRef = useRef(null);
+  const mainRef = useRef(null);
   const location = useLocation();
+  useGsapReveal(mainRef, location.pathname);
 
   useEffect(() => {
     const onLang = (e) => setLang(e.detail || 'en');
@@ -55,7 +58,7 @@ export function AppLayout({ headerSearchSlot }) {
           headerSearchSlot={headerSearchSlot}
         />
 
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[min(100%,84rem)] w-full mx-auto min-w-0 animate-in fade-in duration-200">
+        <main ref={mainRef} className="flex-1 p-4 sm:p-6 lg:p-8 max-w-[min(100%,84rem)] w-full mx-auto min-w-0">
           <Outlet />
         </main>
       </div>

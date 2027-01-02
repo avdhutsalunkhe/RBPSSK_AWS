@@ -70,9 +70,11 @@ export function AppRoutes() {
             <Route path="/dashboard" element={<DashboardPage />} />
             <Route path="/portals/:id" element={<PortalDetailPage />} />
             <Route path="/personal-links" element={<PersonalLinksPage />} />
+            {/* Workplace Hub commented out
             <Route element={<RequireWorkplaceAccess />}>
               <Route path="/workplace" element={<WorkplacePage />} />
             </Route>
+            */}
             <Route element={<RequireVehicleAccess role="user" />}>
               <Route path="/vehicles/book" element={<VehicleUserPage />} />
             </Route>
@@ -107,9 +109,9 @@ export function AppRoutes() {
                 <Route path="portals" element={<AdminPortalsPage />} />
                 <Route path="portals/:id" element={<AdminPortalDetailPage />} />
                 <Route path="users" element={<AdminUsersPage />} />
-                <Route path="permissions" element={<AdminPermissionsPage />} />
+                <Route path="permissions" element={<Navigate to="/admin/users" replace />} />
                 <Route path="personal-links" element={<AdminPersonalLinksPage />} />
-                <Route path="workplace" element={<AdminWorkplacePage />} />
+                {/* <Route path="workplace" element={<AdminWorkplacePage />} /> */}
                 <Route path="email-builder" element={<AdminEmailBuilderPage />} />
                 <Route path="audit" element={<AdminAuditPage />} />
               </Route>

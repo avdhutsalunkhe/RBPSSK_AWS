@@ -1,24 +1,27 @@
-import React from 'react';
-import { NavLink, Outlet } from 'react-router-dom';
+import React, { useRef } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import {
   BarChart3,
   LayoutGrid,
   Users,
-  ShieldCheck,
   Bookmark,
   Briefcase,
   FileText,
   LayoutTemplate
 } from 'lucide-react';
+import { useGsapReveal } from '../../utils/useGsapReveal';
 
 export function AdminLayout() {
+  const location = useLocation();
+  const outletRef = useRef(null);
+  useGsapReveal(outletRef, location.pathname);
+
   const tabs = [
     { to: '/admin/overview', label: 'Overview', icon: BarChart3 },
     { to: '/admin/portals', label: 'Portals Management', icon: LayoutGrid },
-    { to: '/admin/users', label: 'User Accounts', icon: Users },
-    { to: '/admin/permissions', label: 'Access Matrix', icon: ShieldCheck },
+    { to: '/admin/users', label: 'Users & Access', icon: Users },
     { to: '/admin/personal-links', label: 'User Links', icon: Bookmark },
-    { to: '/admin/workplace', label: 'Workplace Admin', icon: Briefcase },
+    // { to: '/admin/workplace', label: 'Workplace Admin', icon: Briefcase },
     { to: '/admin/email-builder', label: 'Email Builder', icon: LayoutTemplate },
     { to: '/admin/audit', label: 'Security Audit', icon: FileText },
   ];
@@ -59,7 +62,7 @@ export function AdminLayout() {
       </div>
 
       {/* Active Sub-tab Content */}
-      <div className="animate-in fade-in duration-150">
+      <div ref={outletRef}>
         <Outlet />
       </div>
     </div>

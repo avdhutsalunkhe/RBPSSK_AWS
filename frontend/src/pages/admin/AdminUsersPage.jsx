@@ -26,6 +26,7 @@ import { Modal } from '../../components/common/Modal';
 import { Input } from '../../components/common/Input';
 import { Table } from '../../components/common/Table';
 import { Badge } from '../../components/common/Badge';
+import { UserAccessDrawer } from '../../components/admin/UserAccessDrawer';
 import { api } from '../../services/api';
 import { useToast } from '../../context/ToastContext';
 
@@ -37,6 +38,7 @@ export function AdminUsersPage() {
   const [activeTab, setActiveTab] = useState('accounts'); // 'accounts' | 'profiles'
   const [profileSearch, setProfileSearch] = useState('');
   const [importingUsers, setImportingUsers] = useState(false);
+  const [accessDrawerUser, setAccessDrawerUser] = useState(null);
   const userXlsxRef = useRef(null);
 
   const handleImportUsersXlsx = async (e) => {
@@ -423,6 +425,14 @@ export function AdminUsersPage() {
       align: 'right',
       render: (u) => (
         <div className="flex items-center justify-end gap-1">
+          <button
+            type="button"
+            onClick={() => setAccessDrawerUser(u)}
+            className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-brand-700 bg-brand-50 hover:bg-brand-100 rounded-lg transition-colors"
+            title="Manage User Access & Permissions"
+          >
+            <Shield className="w-3.5 h-3.5" /> Access
+          </button>
           <button
             type="button"
             onClick={() => {
@@ -1122,6 +1132,12 @@ export function AdminUsersPage() {
           </div>
         </form>
       </Modal>
+
+      <UserAccessDrawer
+        user={accessDrawerUser}
+        onClose={() => setAccessDrawerUser(null)}
+        onSaved={fetchUsers}
+      />
     </div>
   );
 }

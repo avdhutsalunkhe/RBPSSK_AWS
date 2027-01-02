@@ -115,6 +115,7 @@ export function AppSidebar({ isOpen, onClose }) {
                 </div>
               </NavLink>
 
+              {/* Workplace Hub commented out
               {hasWorkplaceAccess && (
                 <NavLink to="/workplace" onClick={onClose} className={navItemClass}>
                   <div className="flex items-center gap-3">
@@ -123,6 +124,7 @@ export function AppSidebar({ isOpen, onClose }) {
                   </div>
                 </NavLink>
               )}
+              */}
 
               {hasVehicleUser && (
                 <NavLink to="/vehicles/book" onClick={onClose} className={navItemClass}>
