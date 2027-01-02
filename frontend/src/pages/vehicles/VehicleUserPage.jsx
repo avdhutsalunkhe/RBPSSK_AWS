@@ -15,9 +15,13 @@ export function VehicleUserPage() {
     position: user?.department || '',
     work: '',
     passengerCount: 1,
+    pickupLocation: '',
     requiredDate: '',
+    endDate: '',
     requiredStartTime: '09:00',
-    requiredEndTime: '18:00'
+    requiredEndTime: '18:00',
+    useAccountEmail: Boolean(user?.email),
+    notifyEmail: user?.email || ''
   });
   const [locations, setLocations] = useState(['']);
   const [myRequests, setMyRequests] = useState([]);
@@ -45,7 +49,16 @@ export function VehicleUserPage() {
     try {
       await api.post('/api/vehicles/requests', { ...bookingForm, locations: cleanLocs });
       showToast('Vehicle booking request submitted!', 'success');
-      setBookingForm((p) => ({ ...p, work: '', passengerCount: 1, requiredDate: '', requiredStartTime: '09:00', requiredEndTime: '18:00' }));
+      setBookingForm((p) => ({
+        ...p,
+        work: '',
+        passengerCount: 1,
+        pickupLocation: '',
+        requiredDate: '',
+        endDate: '',
+        requiredStartTime: '09:00',
+        requiredEndTime: '18:00'
+      }));
       setLocations(['']);
       loadMyRequests();
     } catch (err) {
@@ -96,34 +109,15 @@ export function VehicleUserPage() {
             onChange={(e) => setBookingForm((p) => ({ ...p, work: e.target.value }))}
             className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
           />
-          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div>
-              <label className="block text-[11px] font-bold text-surface-600 mb-1">Date *</label>
+              <label className="block text-[11px] font-bold text-surface-600 mb-1">Pickup Location *</label>
               <input
-                type="date"
+                type="text"
                 required
-                value={bookingForm.requiredDate}
-                onChange={(e) => setBookingForm((p) => ({ ...p, requiredDate: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-surface-600 mb-1">Start Time *</label>
-              <input
-                type="time"
-                required
-                value={bookingForm.requiredStartTime}
-                onChange={(e) => setBookingForm((p) => ({ ...p, requiredStartTime: e.target.value }))}
-                className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
-              />
-            </div>
-            <div>
-              <label className="block text-[11px] font-bold text-surface-600 mb-1">End Time *</label>
-              <input
-                type="time"
-                required
-                value={bookingForm.requiredEndTime}
-                onChange={(e) => setBookingForm((p) => ({ ...p, requiredEndTime: e.target.value }))}
+                placeholder="e.g. Factory Main Gate / Admin Office"
+                value={bookingForm.pickupLocation}
+                onChange={(e) => setBookingForm((p) => ({ ...p, pickupLocation: e.target.value }))}
                 className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
               />
             </div>
@@ -138,6 +132,84 @@ export function VehicleUserPage() {
                 className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
               />
             </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+            <div>
+              <label className="block text-[11px] font-bold text-surface-600 mb-1">Start Date *</label>
+              <input
+                type="date"
+                required
+                value={bookingForm.requiredDate}
+                onChange={(e) => setBookingForm((p) => ({ ...p, requiredDate: e.target.value, endDate: p.endDate || e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-surface-600 mb-1">Start Time *</label>
+              <input
+                type="time"
+                required
+                value={bookingForm.requiredStartTime}
+                onChange={(e) => setBookingForm((p) => ({ ...p, requiredStartTime: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-surface-600 mb-1">End Date *</label>
+              <input
+                type="date"
+                required
+                min={bookingForm.requiredDate || undefined}
+                value={bookingForm.endDate}
+                onChange={(e) => setBookingForm((p) => ({ ...p, endDate: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] font-bold text-surface-600 mb-1">End Time *</label>
+              <input
+                type="time"
+                required
+                value={bookingForm.requiredEndTime}
+                onChange={(e) => setBookingForm((p) => ({ ...p, requiredEndTime: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs"
+              />
+            </div>
+          </div>
+
+          <div className="p-3.5 rounded-2xl bg-surface-50 border border-surface-200 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <p className="text-xs font-bold text-surface-800">Send travel info email to account email?</p>
+                <p className="text-[11px] text-surface-500">{user?.email || 'No email saved on account'}</p>
+              </div>
+              <div className="inline-flex bg-white border border-surface-200 p-0.5 rounded-xl">
+                <button
+                  type="button"
+                  onClick={() => setBookingForm((p) => ({ ...p, useAccountEmail: true, notifyEmail: user?.email || '' }))}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold ${bookingForm.useAccountEmail ? 'bg-emerald-600 text-white' : 'text-surface-600'}`}
+                >
+                  Yes
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBookingForm((p) => ({ ...p, useAccountEmail: false, notifyEmail: p.useAccountEmail ? '' : p.notifyEmail }))}
+                  className={`px-3 py-1 rounded-lg text-xs font-bold ${!bookingForm.useAccountEmail ? 'bg-surface-900 text-white' : 'text-surface-600'}`}
+                >
+                  No (Other Email)
+                </button>
+              </div>
+            </div>
+            {(!bookingForm.useAccountEmail || !user?.email) && (
+              <input
+                type="email"
+                required
+                placeholder="Enter email address for travel details..."
+                value={bookingForm.notifyEmail}
+                onChange={(e) => setBookingForm((p) => ({ ...p, notifyEmail: e.target.value }))}
+                className="w-full px-3 py-2 rounded-xl border border-surface-200 text-xs bg-white"
+              />
+            )}
           </div>
 
           <div className="space-y-2">

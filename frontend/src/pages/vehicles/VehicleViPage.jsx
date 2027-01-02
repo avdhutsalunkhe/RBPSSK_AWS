@@ -136,11 +136,22 @@ export function VehicleViPage() {
           ) : (
             viQueue.filter((r) => r.status === 'SENT_TO_VI').map((r) => (
               <div key={r._id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs flex flex-wrap items-center justify-between gap-3">
-                <div>
-                  <p className="font-bold text-surface-900">{r.requestCode} · {r.requester?.name} → {(r.locations || []).join(' → ')}</p>
-                  <p className="text-surface-500">
-                    {r.requiredDate} · {r.requiredStartTime || r.requiredTime}{r.requiredEndTime ? `–${r.requiredEndTime}` : ''} · {r.requester?.passengerCount} pax
+                <div className="space-y-1">
+                  <p className="font-bold text-surface-900">
+                    {r.requestCode} · {r.requester?.name} ({r.requester?.position || '-'})
                   </p>
+                  <p className="text-surface-700">
+                    <strong>Route:</strong> {r.pickupLocation ? `${r.pickupLocation} → ` : ''}{(r.locations || []).join(' → ')}
+                  </p>
+                  <p className="text-surface-600">
+                    <strong>Reason / Work:</strong> {r.requester?.work || '-'} · <strong>Passengers:</strong> {r.requester?.passengerCount || 1}
+                  </p>
+                  <p className="text-surface-500">
+                    <strong>Start:</strong> {r.requiredDate} {r.requiredStartTime || r.requiredTime} · <strong>End:</strong> {r.endDate || r.requiredDate} {r.requiredEndTime || '-'}
+                  </p>
+                  {r.gmaReview?.remarks && (
+                    <p className="text-indigo-700 font-semibold">GMA Remarks: {r.gmaReview.remarks}</p>
+                  )}
                 </div>
                 <div className="flex gap-2">
                   <button
@@ -169,12 +180,16 @@ export function VehicleViPage() {
           {viQueue.filter((r) => ['APPROVED', 'IN_PROGRESS', 'COMPLETED'].includes(r.status)).map((r) => (
             <div key={r._id} className="p-4 rounded-2xl bg-surface-50 border border-surface-200 text-xs flex flex-wrap items-center justify-between gap-3">
               <div className="space-y-1">
-                <div className="flex items-center gap-2">
-                  <span className="font-mono font-bold">{r.requestCode}</span>
-                  <span className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${VEHICLE_STATUS_BADGE[r.status]}`}>{r.status}</span>
-                </div>
-                <p className="font-bold text-surface-900">{r.requester?.name} → {(r.locations || []).join(' → ')}</p>
-                <p className="text-surface-500">{r.requiredDate} · {r.requiredStartTime || r.requiredTime}{r.requiredEndTime ? `–${r.requiredEndTime}` : ''}</p>
+                <p className="font-mono font-bold text-surface-900">{r.requestCode} · {r.requester?.name} ({r.requester?.position || '-'})</p>
+                <p className="font-semibold text-surface-800">
+                  {r.pickupLocation ? `${r.pickupLocation} → ` : ''}{(r.locations || []).join(' → ')}
+                </p>
+                <p className="text-surface-600">
+                  Reason: {r.requester?.work || '-'} · Passengers: {r.requester?.passengerCount || 1}
+                </p>
+                <p className="text-surface-500">
+                  Start: {r.requiredDate} {r.requiredStartTime || r.requiredTime} · End: {r.endDate || r.requiredDate} {r.requiredEndTime || '-'}
+                </p>
                 {r.dispatch?.vehicleNo && (
                   <p className="text-surface-700 font-semibold">
                     {r.dispatch.vehicleNo} · Driver: {r.dispatch.driverName || '-'} · Start Meter: {r.dispatch.startMeterReading ?? '-'}

@@ -3,6 +3,7 @@ const path = require('path');
 const fs = require('fs');
 const multer = require('multer');
 const PDFDocument = require('pdfkit');
+const nodemailer = require('nodemailer');
 const { ObjectId } = require('mongodb');
 
 /**
@@ -446,6 +447,73 @@ module.exports = function createVehicleRoutes(deps) {
     });
   });
 
+  async function getSmtpTransporter() {
+    let host = process.env.SMTP_HOST || 'smtp.gmail.com';
+    let port = parseInt(process.env.SMTP_PORT || '587', 10);
+    let secure = process.env.SMTP_SECURE === 'true' || port === 465;
+    let user = process.env.SMTP_USER || '';
+    let pass = process.env.SMTP_PASSWORD || process.env.SMTP_PASS || '';
+    let from = process.env.SMTP_FROM || process.env.EMAIL_FROM || '"RBPSSK Vehicle Portal" <noreply@rbpssk.in>';
+    try {
+      const mongoDb = await getMongo();
+      const cfg = mongoDb ? await mongoDb.collection('factory_settings').findOne({ id: 'factory_config' }) : null;
+      if (cfg?.smtp) {
+        if (cfg.smtp.host) host = cfg.smtp.host;
+        if (cfg.smtp.port) port = parseInt(cfg.smtp.port, 10);
+        if (cfg.smtp.secure !== undefined) secure = cfg.smtp.secure;
+        if (cfg.smtp.user) user = cfg.smtp.user;
+        if (cfg.smtp.password) pass = cfg.smtp.password;
+        if (cfg.smtp.from) from = cfg.smtp.from;
+      }
+    } catch {}
+    if (!user || !pass) return null;
+    const transporter = nodemailer.createTransport({
+      host,
+      port,
+      secure,
+      connectionTimeout: 8000,
+      greetingTimeout: 8000,
+      auth: { user, pass }
+    });
+    return { transporter, from };
+  }
+
+  async function sendVehicleEmail({ to, subject, html }) {
+    try {
+      const recipients = (Array.isArray(to) ? to : [to])
+        .map((e) => String(e || '').trim())
+        .filter((e) => e.includes('@'));
+      if (!recipients.length) return;
+      const smtp = await getSmtpTransporter();
+      if (!smtp) return;
+      await smtp.transporter.sendMail({
+        from: smtp.from,
+        to: recipients.join(', '),
+        subject,
+        html
+      });
+    } catch (err) {
+      console.warn('[VEHICLE_SMTP_WARN]', err.message);
+    }
+  }
+
+  async function getRoleEmails(roleKey) {
+    const emails = new Set();
+    try {
+      const mongoDb = await getMongo();
+      if (mongoDb) {
+        const users = await mongoDb.collection('portal_users')
+          .find({ isActive: { $ne: false }, vehicleRoles: roleKey, email: { $type: 'string' } })
+          .project({ email: 1 })
+          .toArray();
+        users.forEach((u) => { if (u.email && u.email.includes('@')) emails.add(u.email.trim()); });
+      }
+    } catch {}
+    if (roleKey === 'gma' && process.env.GMA_EMAIL) emails.add(process.env.GMA_EMAIL.trim());
+    if (roleKey === 'vi' && process.env.VI_EMAIL) emails.add(process.env.VI_EMAIL.trim());
+    return Array.from(emails);
+  }
+
   router.use(requireAuth);
 
   // ==========================================
@@ -453,7 +521,21 @@ module.exports = function createVehicleRoutes(deps) {
   // ==========================================
   router.post('/requests', requireVehicleRole('user'), async (req, res) => {
     await migrateLegacyVehiclesIfNeeded();
-    const { name, position, work, passengerCount, locations, requiredDate, requiredTime, requiredStartTime, requiredEndTime } = req.body || {};
+    const {
+      name,
+      position,
+      work,
+      passengerCount,
+      pickupLocation = '',
+      locations,
+      requiredDate,
+      endDate = '',
+      requiredTime,
+      requiredStartTime,
+      requiredEndTime,
+      useAccountEmail = true,
+      notifyEmail = ''
+    } = req.body || {};
     const cleanLocations = Array.isArray(locations)
       ? locations.map((l) => String(l || '').trim()).filter(Boolean)
       : [String(locations || '').trim()].filter(Boolean);
@@ -464,6 +546,10 @@ module.exports = function createVehicleRoutes(deps) {
 
     const startTimeVal = String(requiredStartTime || requiredTime || '09:00').trim();
     const endTimeVal = String(requiredEndTime || '').trim();
+    const endDateVal = String(endDate || requiredDate).trim();
+    const resolvedNotifyEmail = useAccountEmail !== false && req.user.email
+      ? String(req.user.email).trim()
+      : String(notifyEmail || req.user.email || '').trim();
 
     const mongoDb = await getMongo();
     const year = new Date().getFullYear();
@@ -481,10 +567,14 @@ module.exports = function createVehicleRoutes(deps) {
         name: String(name || req.user.displayName || req.user.username).trim(),
         position: String(position || req.user.department || 'Staff').trim(),
         work: String(work || '').trim(),
-        passengerCount: Math.max(1, Number(passengerCount) || 1)
+        passengerCount: Math.max(1, Number(passengerCount) || 1),
+        useAccountEmail: Boolean(useAccountEmail !== false),
+        notifyEmail: resolvedNotifyEmail || null
       },
+      pickupLocation: String(pickupLocation || '').trim() || null,
       locations: cleanLocations,
       requiredDate: String(requiredDate).trim(),
+      endDate: endDateVal,
       requiredTime: startTimeVal,
       requiredStartTime: startTimeVal,
       requiredEndTime: endTimeVal,
@@ -537,6 +627,17 @@ module.exports = function createVehicleRoutes(deps) {
       await writeJsonFileAtomic(REQUESTS_FILE, list);
     }
 
+    // Notify GMA via SMTP
+    getRoleEmails('gma').then((emails) => sendVehicleEmail({
+      to: emails,
+      subject: `[RBPSSK Vehicle] New Request ${doc.requestCode} from ${doc.requester.name}`,
+      html: `<h3>New Vehicle Booking Request: ${doc.requestCode}</h3>
+        <p><b>Requester:</b> ${doc.requester.name} (${doc.requester.position})</p>
+        <p><b>Work / Reason:</b> ${doc.requester.work || '-'} · <b>Passengers:</b> ${doc.requester.passengerCount}</p>
+        <p><b>Pickup:</b> ${doc.pickupLocation || '-'} → <b>Locations:</b> ${doc.locations.join(' → ')}</p>
+        <p><b>Start:</b> ${doc.requiredDate} ${doc.requiredStartTime} · <b>End:</b> ${doc.endDate} ${doc.requiredEndTime || '-'}</p>`
+    })).catch(() => {});
+
     res.status(201).json({ success: true, request: { ...doc, _id: toIdStr(doc._id) } });
   });
 
@@ -578,6 +679,7 @@ module.exports = function createVehicleRoutes(deps) {
   router.patch('/requests/:id/ask-vi', requireVehicleRole('gma'), async (req, res) => {
     const mongoDb = await getMongo();
     const now = new Date();
+    let reqDoc = null;
     if (mongoDb) {
       const existing = await mongoDb.collection('vehicle_requests').findOne(idQuery(req.params.id));
       if (!existing) return res.status(404).json({ error: 'Request not found' });
@@ -592,6 +694,7 @@ module.exports = function createVehicleRoutes(deps) {
           updatedAt: now
         }
       });
+      reqDoc = existing;
     } else {
       const list = await readJsonFile(REQUESTS_FILE, []);
       const item = list.find((r) => String(r._id) === String(req.params.id));
@@ -600,7 +703,21 @@ module.exports = function createVehicleRoutes(deps) {
       item.gmaReview.forwardedToViAt = now.toISOString();
       item.gmaReview.forwardedBy = req.user.displayName || req.user.username;
       await writeJsonFileAtomic(REQUESTS_FILE, list);
+      reqDoc = item;
     }
+
+    if (reqDoc) {
+      getRoleEmails('vi').then((emails) => sendVehicleEmail({
+        to: emails,
+        subject: `[RBPSSK Vehicle] GMA Requirement: ${reqDoc.requestCode}`,
+        html: `<h3>Vehicle Availability Requirement from GMA: ${reqDoc.requestCode}</h3>
+          <p><b>Requester:</b> ${reqDoc.requester?.name} (${reqDoc.requester?.position})</p>
+          <p><b>Work / Reason:</b> ${reqDoc.requester?.work || '-'} · <b>Passengers:</b> ${reqDoc.requester?.passengerCount || 1}</p>
+          <p><b>Pickup:</b> ${reqDoc.pickupLocation || '-'} → <b>Locations:</b> ${(reqDoc.locations || []).join(' → ')}</p>
+          <p><b>Start:</b> ${reqDoc.requiredDate} ${reqDoc.requiredStartTime || reqDoc.requiredTime || ''} · <b>End:</b> ${reqDoc.endDate || reqDoc.requiredDate} ${reqDoc.requiredEndTime || '-'}</p>`
+      })).catch(() => {});
+    }
+
     res.json({ success: true, status: 'SENT_TO_VI' });
   });
 
@@ -609,6 +726,7 @@ module.exports = function createVehicleRoutes(deps) {
     if (!decision) return res.status(400).json({ error: 'Decision must be APPROVED or REJECTED.' });
     const remarks = String(req.body?.remarks || '').trim();
     const now = new Date();
+    let reqDoc = null;
 
     const mongoDb = await getMongo();
     if (mongoDb) {
@@ -627,6 +745,7 @@ module.exports = function createVehicleRoutes(deps) {
           updatedAt: now
         }
       });
+      reqDoc = existing;
     } else {
       const list = await readJsonFile(REQUESTS_FILE, []);
       const item = list.find((r) => String(r._id) === String(req.params.id));
@@ -637,6 +756,28 @@ module.exports = function createVehicleRoutes(deps) {
       item.gmaReview.decidedAt = now.toISOString();
       item.gmaReview.remarks = remarks;
       await writeJsonFileAtomic(REQUESTS_FILE, list);
+      reqDoc = item;
+    }
+
+    if (decision === 'APPROVED' && reqDoc) {
+      let targetEmail = reqDoc.requester?.notifyEmail || '';
+      if (!targetEmail && mongoDb && reqDoc.requester?.userId) {
+        const u = await mongoDb.collection('portal_users').findOne({ id: reqDoc.requester.userId }).catch(() => null);
+        if (u?.email) targetEmail = u.email;
+      }
+      if (targetEmail) {
+        sendVehicleEmail({
+          to: targetEmail,
+          subject: `[RBPSSK Vehicle] Approved (${reqDoc.requestCode}) - Travel & Vehicle Details`,
+          html: `<h3>Your Vehicle Request (${reqDoc.requestCode}) is Approved</h3>
+            <p><b>Pickup:</b> ${reqDoc.pickupLocation || '-'} → <b>Destinations:</b> ${(reqDoc.locations || []).join(' → ')}</p>
+            <p><b>Travel Window:</b> ${reqDoc.requiredDate} ${reqDoc.requiredStartTime || reqDoc.requiredTime || ''} to ${reqDoc.endDate || reqDoc.requiredDate} ${reqDoc.requiredEndTime || '-'}</p>
+            <p><b>Allotted Vehicle:</b> ${reqDoc.dispatch?.vehicleNo || 'Will be assigned at gate'} ${reqDoc.dispatch?.vehicleModel ? `(${reqDoc.dispatch.vehicleModel})` : ''}</p>
+            <p><b>Driver:</b> ${reqDoc.dispatch?.driverName || '-'} ${reqDoc.dispatch?.driverPhone ? `(${reqDoc.dispatch.driverPhone})` : ''}</p>
+            ${remarks ? `<p><b>GMA Remarks:</b> ${remarks}</p>` : ''}`
+        }).catch(() => {});
+      }
+      if (global.broadcastVehicleMeterUpdate) global.broadcastVehicleMeterUpdate('TRIP_APPROVED').catch(() => {});
     }
 
     await logSecurityEvent({
@@ -713,6 +854,16 @@ module.exports = function createVehicleRoutes(deps) {
         }
       }
       await mongoDb.collection('vehicle_requests').updateOne(idQuery(req.params.id), { $set: updateSet });
+
+      getRoleEmails('gma').then((emails) => sendVehicleEmail({
+        to: emails,
+        subject: `[RBPSSK Vehicle] VI Replied ${availability} for ${existing.requestCode}`,
+        html: `<h3>VI Response for ${existing.requestCode}: ${availability}</h3>
+          <p><b>Requester:</b> ${existing.requester?.name} (${existing.requester?.position})</p>
+          <p><b>Allotted Vehicle:</b> ${updateSet['dispatch.vehicleNo'] || '-'} ${updateSet['dispatch.vehicleModel'] ? `(${updateSet['dispatch.vehicleModel']})` : ''}</p>
+          <p><b>Driver:</b> ${updateSet['dispatch.driverName'] || '-'}</p>
+          ${remarks ? `<p><b>VI Remarks:</b> ${remarks}</p>` : ''}`
+      })).catch(() => {});
     } else {
       const list = await readJsonFile(REQUESTS_FILE, []);
       const item = list.find((r) => String(r._id) === String(req.params.id));
@@ -1003,8 +1154,8 @@ module.exports = function createVehicleRoutes(deps) {
       48
     );
 
-    const colX = [32, 54, 120, 210, 330, 412, 476, 588, 672, 732];
-    const headers = ['#', 'Code', 'Requester', 'Locations', 'Date / Time', 'Status', 'Vehicle / Driver', 'Meter (S→E)', 'Dist (km)', 'Diesel / Avg'];
+    const colX = [32, 54, 120, 235, 365, 475, 585, 672, 732];
+    const headers = ['#', 'Code', 'Requester & Reason', 'Pickup → Destinations', 'Start → End', 'Vehicle / Driver', 'Meter (S→E)', 'Dist (km)', 'Diesel / Avg'];
 
     const drawHeader = (y) => {
       doc.rect(32, y, doc.page.width - 64, 20).fill('#f1f5f9');
@@ -1023,7 +1174,8 @@ module.exports = function createVehicleRoutes(deps) {
         y = drawHeader(32);
         doc.fontSize(7.5);
       }
-      const timeRange = `${r.requiredDate || ''} ${r.requiredStartTime || r.requiredTime || ''}${r.requiredEndTime ? `-${r.requiredEndTime}` : ''}`;
+      const timeRange = `${r.requiredDate || ''} ${r.requiredStartTime || r.requiredTime || ''} → ${r.endDate || r.requiredDate || ''} ${r.requiredEndTime || ''}`.trim();
+      const routeStr = `${r.pickupLocation ? `${r.pickupLocation} → ` : ''}${(r.locations || []).join(' -> ')}`;
       const vehInfo = r.dispatch?.vehicleNo
         ? `${r.dispatch.vehicleNo}${r.dispatch.driverName ? ` / ${r.dispatch.driverName}` : ''}`
         : '-';
@@ -1040,10 +1192,9 @@ module.exports = function createVehicleRoutes(deps) {
       const vals = [
         String(idx + 1),
         r.requestCode || '-',
-        `${r.requester?.name || '-'} (${r.requester?.position || ''})`,
-        (r.locations || []).join(' -> '),
+        `${r.requester?.name || '-'} (${r.requester?.position || ''})${r.requester?.work ? ` - ${r.requester.work}` : ''}`,
+        routeStr,
         timeRange,
-        r.status || '-',
         vehInfo,
         meterInfo,
         distInfo,
